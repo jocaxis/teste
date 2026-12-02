@@ -144,4 +144,3 @@ if(standings){
  }
  enhance();loadSnapshot();
 }
-

@@ -1,16 +1,76 @@
 import {roundGames,matchEvents,eventKeys,relegated,crest} from './competition.mjs';
 const $=id=>document.getElementById(id);
 function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
+
+const shapes={
+ theme:{dark:'M19 14a7.5 7.5 0 0 1-9-9 8 8 0 1 0 9 9Z',light:'M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'},
+ full:{expand:'M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4',contract:'M4 8h4V4m12 4h-4V4M8 20v-4H4m12 4v-4h4'},
+ accent:'M12 3 3 12l9 9 9-9-9-9Z',density:'M5 7h14M5 12h14M5 17h14',
+};
+function controlIcon(id){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [key,value] of Object.entries({viewBox:'0 0 24 24',width:'19',height:'19',fill:'none',stroke:'currentColor','stroke-width':'1.9','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
+ const path=document.createElementNS(svg.namespaceURI,'path');
+ path.setAttribute('d',id==='theme'?shapes.theme[root.dataset.theme==='light'?'light':'dark']:id==='full'?shapes.full[document.fullscreenElement?'contract':'expand']:shapes[id]);
+ svg.append(path);return svg;
+}
+const rotations=new Map();
+function mountRotation(track,cards,direction){
+ const state=rotations.get(direction)??{pins:new Set(),order:[]};
+ state.track=track;rotations.set(direction,state);
+ const previous=new Map(state.order.map((key,i)=>[key,i]));
+ cards.sort((a,b)=>(previous.get(a.href)??Infinity)-(previous.get(b.href)??Infinity));
+ state.order=cards.map(card=>card.href);
+ const slots=cards.map(card=>{
+  const slot=node('div',null,'rotation-slot');
+  slot.dataset.key=card.href;
+  const button=node('button','⌖','pin-game');button.type='button';
+  const label=card.querySelectorAll('.score-team');
+  const teams=[...label].map(team=>team.textContent.trim()).join(' × ');
+  function showPin(){
+   const pinned=state.pins.has(card.href);button.setAttribute('aria-pressed',String(pinned));
+   const action=pinned?'Desafixar':'Fixar';
+   button.setAttribute('aria-label',action+' '+teams);button.title=action;
+  }
+  button.onclick=()=>{if(state.pins.has(card.href))state.pins.delete(card.href);else state.pins.add(card.href);showPin()};
+  showPin();slot.append(card,button);return slot;
+ });
+ track.replaceChildren(...slots);
+}
+function rotate(state,direction){
+ const host=state.track;
+ if(!host?.isConnected||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const current=[...host.children];
+ const fixed=slot=>state.pins.has(slot.dataset.key)||slot.contains(document.activeElement)||slot.matches(':hover');
+ const movable=current.filter(slot=>!fixed(slot));
+ if(movable.length<2)return;
+ const before=new Map(current.map(slot=>[slot,slot.getBoundingClientRect()]));
+ if(direction==='vertical')movable.unshift(movable.pop());else movable.push(movable.shift());
+ let index=0;
+ const anchors=current.map(slot=>fixed(slot)?null:document.createComment('posição'));
+ anchors.forEach((anchor,i)=>{if(anchor)current[i].before(anchor)});
+ for(const slot of movable)slot.remove();
+ for(const anchor of anchors)if(anchor)anchor.replaceWith(movable[index++]);
+ const next=[...host.children];
+ state.order=next.map(slot=>slot.dataset.key);
+ for(const slot of movable){
+  const old=before.get(slot),now=slot.getBoundingClientRect();
+  const dx=old.left-now.left,dy=old.top-now.top;
+  slot.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:400,easing:'ease-out'});
+ }
+}
+setInterval(()=>{for(const [direction,state] of rotations)rotate(state,direction)},4800);
+
 const root=document.documentElement;
 root.dataset.theme=localStorage.getItem('arena-theme')||'dark';
 root.classList.toggle('compact',localStorage.getItem('arena-compact')==='1');
 const header=document.querySelector('header');
-header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#eventos">Eventos</a><a href="/simulador">Simulador</a><a href="/#resumo">Estatísticas</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
+header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#eventos">Eventos</a><a href="/simulador">Simulador</a><a href="/#cenarios">Cenários</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
 const accent=$('accent');
 const popup=$('accent-options');
 const themes={emerald:['Esmeralda','#35d997'],blue:['Azul','#5dc7ff'],gold:['Âmbar','#ffc45e']};
 function iconButton(button,icon,label){
- button.replaceChildren(node('span',icon,'tool-symbol'),node('span',label,'tool-text'));
+ button.replaceChildren(controlIcon(button.id,icon));
  button.firstChild.setAttribute('aria-hidden','true');
  button.setAttribute('aria-label',label);button.title=label;
 }
@@ -71,7 +131,7 @@ export function strip(games,scenario){
  const old=previous.get(g.id);
  if(old&&score&&score.some((v,i)=>v!=null&&old[i]!=null&&v>old[i]))card.classList.add('goal');
  previous.set(g.id,score?.slice());return card});
- $('ticker').replaceChildren(...cards);
+ mountRotation($('ticker'),cards,'horizontal');
 }
 function panel(parent,title,id){const p=node('section',null,'arena-panel');if(id)p.id=id;p.append(node('h2',title));parent.append(p);return p}
 export function overview(data){
@@ -108,7 +168,7 @@ const eventName=e=>({'Yellow Card':'Cartão amarelo','Red Card':'Cartão vermelh
 function renderEventCards(parent,games,season){
  if(season!==observedSeason){seenGames.clear();observedSeason=season}
  const panelNode=panel(parent,'Últimos eventos','eventos');
- const alerts=[];
+ const alerts=[],cards=[];
  if(!games.length)panelNode.append(node('p','Nenhum jogo disponível.'));
  for(const g of games){
   const entries=eventKeys(matchEvents(g));
@@ -125,8 +185,9 @@ function renderEventCards(parent,games,season){
   const recent=entries.slice().sort((x,y)=>(y.event.time?.elapsed??-1)-(x.event.time?.elapsed??-1)||(y.event.time?.extra??0)-(x.event.time?.extra??0))[0]?.event;
   if(recent){const minute=recent.time?.elapsed;const extra=recent.time?.extra; a.append(node('span',[minute!=null?minute+(extra?'+'+extra:'')+'′':'',eventName(recent),recent.player?.name].filter(Boolean).join(' · ')))}
   if(notice){a.classList.add('event-new');a.append(node('small','Novo · '+notice,'event-notice'));alerts.push(g.home.name+' × '+g.away.name+' · '+notice)}
-  panelNode.append(a);
+  cards.push(a);
  }
+ const track=node('div',null,'vertical-rotation');panelNode.append(track);mountRotation(track,cards,'vertical');
  const live=$('event-announcement');if(live)live.textContent=alerts.join('. ');
 }
 
@@ -172,5 +233,6 @@ export function scoreStepper(input){
  }
  return group;
 }
+
 
 import './ajustes-arena.mjs';

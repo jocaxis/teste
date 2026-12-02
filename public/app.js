@@ -1,3 +1,4 @@
+import {scenarios} from './cenarios.mjs';
 import {crest,formOf,relegated,matchEvents} from './competition.mjs';
 import { overview,positions,slide } from './arena.mjs';
 const get = (id) => document.getElementById(id);
@@ -109,13 +110,18 @@ function renderCoverage(match) {
   const events = matchEvents(match);
   const timeline = panel('Lances', 'lances', events);
   if (events.length) {
-    const list = element('ol', undefined, 'events');
+    const list = element('ol', undefined, 'events match-timeline');
     for (const event of [...events].sort((a, b) => (a.time?.elapsed ?? 0) - (b.time?.elapsed ?? 0) || (a.time?.extra ?? 0) - (b.time?.extra ?? 0))) {
       const time = event.time ?? {};
       const minute = time.elapsed == null ? '—' : String(time.elapsed) + (time.extra ? '+' + time.extra : '') + '′';
       const item = element('li');
-      const description = [labels[event.detail] ?? event.detail ?? labels[event.type] ?? event.type, event.team?.name, event.player?.name, event.assist?.name].filter(Boolean).join(' · ');
-      item.append(element('strong', minute), element('span', description));
+      const cardType=String(event.detail??'').toLowerCase();
+      const kind=event.type==='Card'?cardType.includes('red')?'red':'yellow':event.type==='Goal'?'goal':event.type==='subst'?'sub':'other';
+      const symbol=element('span',{goal:'⚽',yellow:'▮',red:'▮',sub:'⇄',other:'•'}[kind],'timeline-symbol timeline-'+kind);
+      symbol.setAttribute('aria-hidden','true');
+      const copy=element('div',undefined,'timeline-copy');
+      copy.append(element('strong',labels[event.detail]??event.detail??labels[event.type]??event.type),element('span',[event.team?.name,event.player?.name,event.assist?.name].filter(Boolean).join(' · ')));
+      item.append(element('time',minute),symbol,copy);
       list.append(item);
     }
     timeline.append(list);
@@ -125,17 +131,21 @@ function renderCoverage(match) {
   if (lineups.length) {
     const columns = element('div', undefined, 'lineup-grid');
     for (const lineup of lineups) {
-      const column = element('div');
-      column.append(element('h4', [lineup.team?.name, lineup.formation].filter(Boolean).join(' · ')));
+      const column = element('div',undefined,'lineup-card');
+      const clubHeader=element('div',undefined,'lineup-header');
+      const team = [match.home,match.away].find(t=>t.id===lineup.team?.id)??lineup.team;
+      const imgUrl=team?.name ? crest(team.name)??(Number.isInteger(team.id)?'https://media.api-sports.io/football/teams/'+team.id+'.png':null) : null;
+      if(imgUrl){const img=element('img');img.alt='';img.width=40;img.height=40;img.addEventListener('error',()=>img.remove(),{once:true});img.src=imgUrl;clubHeader.append(img);}
+      clubHeader.append(element('h4',team?.name??'Equipe'),element('span',lineup.formation??'','formation-badge'));column.append(clubHeader);
       if (lineup.coach?.name) column.append(element('p', 'Técnico: ' + lineup.coach.name, 'muted'));
       for (const [title, players] of [['Titulares', lineup.startXI], ['Reservas', lineup.substitutes]]) {
-        column.append(element('strong', title));
+        const group=element('details');group.open=title==='Titulares';group.append(element('summary',title));
         const list = element('ul');
         for (const { player } of players ?? []) {
           if (player?.name) list.append(element('li', [player.number, player.name].filter((value) => value != null).join(' · ')));
         }
         if (!list.childElementCount) list.append(element('li', 'Sem informações'));
-        column.append(list);
+        group.append(list);column.append(group);
       }
       columns.append(column);
     }
@@ -225,6 +235,7 @@ async function refresh() {
     get('match-detail').hidden = !matchId;
     get('dashboard').hidden = !!matchId;
     overview(data);
+    if(!matchId)scenarios(data);
     const before=positions(get("standings"));
     renderStandings(data.standings);
     slide(get("standings"),before);

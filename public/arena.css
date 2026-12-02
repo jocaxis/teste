@@ -26,3 +26,27 @@ td,th{padding:.48rem .42rem}#standings th,#standings td{white-space:nowrap}#stan
 @media(max-width:710px){.mast{flex-wrap:nowrap;justify-content:space-between}.tools{flex-wrap:nowrap;justify-content:end}.tools button:not(.accent-option){min-width:2.15rem;min-height:2.25rem;padding:.2rem}.tools button .tool-text{display:none}.tools #online{font-size:.65rem;white-space:nowrap}.wordmark img{width:clamp(90px,29vw,155px)}.tools{gap:.22rem}.sections{scrollbar-width:thin}.fixture{gap:.22rem;font-size:.82rem}.score-stepper{grid-template-columns:1.45rem 1.55rem 1.45rem}#classificacao td,#classificacao th{padding-inline:.38rem}html{scroll-padding-top:12rem}}
 @media(prefers-reduced-motion:reduce){.ticker-enter,.goal{animation:none}.tick,.event-card{transition:none}}
 
+
+.tools #theme,.tools #full,.tools #accent,.tools #density{border-radius:50%;width:2.35rem;height:2.35rem;min-width:0;min-height:0;padding:0;flex:none}
+.sections a:hover,.sections a:focus-visible,.coverage nav a:hover,.coverage nav a:focus-visible{font-weight:750;text-decoration:none}
+#standings .form-V{background:#073d2a;color:#acf1d3}#standings .form-E{background:#363c45;color:#f0f2f6}#standings .form-D{background:#681f2c;color:#ffdbe0}
+html[data-theme=light] #standings .form-V{background:#d4f3e4;color:#0b653f}
+html[data-theme=light] #standings .form-E{background:#e2e5ea;color:#3b424d}
+html[data-theme=light] #standings .form-D{background:#ffe1e5;color:#941b35}
+.rotation-slot{position:relative;min-width:0}.ticker .rotation-slot{flex:1 0 130px}.rotation-slot>.tick,.rotation-slot>.event-card{display:block;height:100%}
+.rotation-slot>.event-card{display:grid;margin:0;min-height:7.6rem;align-content:start}
+.vertical-rotation{display:grid;gap:.48rem;max-height:29rem;overflow:auto;padding:.25rem .22rem}
+.ticker .rotation-slot>.tick,.vertical-rotation .event-card{padding-top:.4rem;padding-right:1.15rem}
+.pin-game{position:absolute;top:.1rem;right:.1rem;border:1px solid var(--line);border-radius:.32rem;background:var(--bg);color:var(--ink);min-height:1.65rem;min-width:1.65rem;padding:0;font-size:.9rem;opacity:0;transition:opacity .2s}
+.rotation-slot:hover .pin-game,.pin-game:focus-visible,.pin-game[aria-pressed=true]{opacity:1}
+.pin-game[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+@media(hover:none){.pin-game{opacity:1}}
+#cenarios{grid-column:1/-1;width:100%}.scenario-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:.5rem;margin:.75rem 0}
+.scenario-fixture{display:grid;grid-template-columns:minmax(0,1fr) 3.6rem 3.6rem;gap:.35rem;align-items:center;border:1px solid var(--line);border-radius:6px;padding:.45rem}
+.scenario-fixture input{min-width:0;width:100%;padding:.3rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px}
+.scenario-result{border-left:3px solid var(--lime);padding:.4rem .8rem;overflow-wrap:anywhere}
+.lineup-card{border:1px solid var(--line);border-radius:.65rem;padding:.8rem}.lineup-header{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.lineup-header h4{margin:0}.lineup-header img{object-fit:contain;background:#dce7e1;padding:3px;border-radius:.35rem}.formation-badge{background:var(--bg);border-radius:.3rem;padding:.18rem .45rem}.lineup-card summary{cursor:pointer;margin:.5rem 0;font-weight:700}.lineup-card details+details{border-top:1px solid var(--line)}
+.events.match-timeline li{display:grid;grid-template-columns:3.4rem 1.85rem minmax(0,1fr);align-items:start;gap:.45rem;border:0;position:relative;padding:.4rem 0 .8rem}
+.match-timeline li::before{content:'';position:absolute;width:1px;left:4.76rem;top:1.9rem;bottom:-.4rem;background:var(--line)}
+.match-timeline li:last-child::before{display:none}.timeline-symbol{display:grid;place-items:center;height:1.65rem;width:1.65rem;border:1px solid var(--line);border-radius:50%;background:var(--bg);position:relative}.timeline-yellow{color:#e2a91c}.timeline-red{color:#ef5864}.timeline-sub{color:#4aa8ee}.timeline-copy{display:grid;gap:.2rem}.timeline-copy span{color:var(--muted);font-size:.85rem}
+
