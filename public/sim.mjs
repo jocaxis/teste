@@ -1,18 +1,39 @@
+import {clubLabel,standingsTable,withRoundScores} from './standings-table.mjs';
+import {normalizeClubNames} from './competition.mjs';
 import {scoreStepper} from './arena.mjs';
 import {strip,positions,slide} from './arena.mjs';
-import {makeChances} from './chances.mjs';
 import { classify } from './ranking.mjs';
 const el=id=>document.getElementById(id);
 try {
   const response=await fetch('/snapshot.json');
   if(!response.ok) throw Error();
-  const s=await response.json();
+  const s=normalizeClubNames(await response.json());
   const games=s.matches.filter(m=>m.round==='38');
   if(s.season!==2024 || games.length!==10 || s.matches.length!==380 || s.standings.length!==20) throw Error();
-  const chances=makeChances(s,games);
-  let prior=new Map();
   const inputs=new Map();
   const official=new Map(s.standings.map(t=>[t.team.id,t.rank]));
+  function updateRelegation(rows,count,total){
+    const panel=el('prob');
+    const text=(tag,value)=>{
+      const item=document.createElement(tag);
+      item.textContent=value;
+      return item;
+    };
+    panel.replaceChildren(text('h3',count===total?'Rebaixados no cenário':'Zona de rebaixamento parcial'));
+    if(!count){
+      panel.append(text('p','Preencha pelo menos um placar completo para ver o Z4 do cenário.'));
+      return;
+    }
+    if(count<total)panel.append(text('p',count+' de '+total+' jogos considerados. Os placares em aberto ainda podem mudar o Z4.'));
+    const down=rows.filter(row=>row.rank>=17);
+    const tied=rows.filter(row=>row.rank<17&&row.lastRank>=17);
+    if(down.length){
+      const list=document.createElement('ul');
+      for(const row of down)list.append(text('li',row.team.name+' · '+row.pts+' pts'));
+      panel.append(list);
+    }
+    if(tied.length)panel.append(text('p','A definição do Z4 depende de desempate entre '+tied.map(row=>row.team.name).join(', ')+'.'));
+  }
   function update(){
     const scores=new Map();
     for(const [id,pair] of inputs){
@@ -20,28 +41,13 @@ try {
       if(values.every(Number.isInteger)) scores.set(id,values);
     }
     strip(games,scores);
-    const before=positions(el("rows").closest("table"));
+    const host=el('sim-table');
+    const before=positions(host);
     const rows=classify(s,scores);
-    el('rows').replaceChildren(...rows.map(t=>{
-      const tr=document.createElement('tr');
-      const delta=official.get(t.team.id)-t.rank;
-      const tied=t.rank!==t.lastRank;
-      const position=tied?t.rank+'–'+t.lastRank:t.rank;
-      for(const v of [position,t.team.name,t.pts,t.wins,t.gd,tied?'—':delta>0?'+'+delta:delta]){
-        const cell=tr.insertCell();cell.textContent=v;
-      }
-      if(t.rank>=17) tr.className='drop';
-      return tr;
-    }));
-    slide(el('rows').closest('table'),before);
-    const estimate=chances(scores),box=el('prob');
-    box.replaceChildren();
-    const h=document.createElement('h3');h.textContent='Projeções do cenário';box.append(h);
-    for(const [key,label,count] of [['title','Título',1],['drop','Queda',4]]){
-      const best=[...estimate.entries()].sort((a,b)=>b[1][key]-a[1][key]).slice(0,count);
-      for(const [id,t] of best){const line=document.createElement('p');const d=t[key]-(prior.get(id)?.[key]??t[key]);line.textContent=label+' · '+t.name+' · '+Math.round(t[key])+'% '+(d>.49?'↑':d<-.49?'↓':'');box.append(line)}
-    }
-    const note=document.createElement('small');note.textContent=scores.size===10?'Placares definidos pelo cenário.':'Estimativa experimental: 200 simulações de gols para jogos sem placar, usando as 37 rodadas anteriores.';box.append(note);prior=estimate;
+    const {table,note}=standingsTable(s,rows,{projection:withRoundScores(s.matches,scores)});
+    host.replaceChildren(table,note);
+    slide(host,before);
+    updateRelegation(rows,scores.size,games.length);
     el('status').textContent=scores.size+' de 10 partidas consideradas na simulação.';
     el('tie').textContent=rows.some(t=>t.rank!==t.lastRank)?'Posições em intervalo indicam empate que depende de cartões ou sorteio.':'';
   }
@@ -49,7 +55,7 @@ try {
     const row=document.createElement('div');row.className='fixture';
     const pair=[];
     for(const [team,goals] of [[g.home,g.homeGoals],[g.away,g.awayGoals]]){
-      const name=document.createElement('span');name.textContent=team.name;
+      const name=clubLabel(team);
       const input=document.createElement('input');input.type='number';input.min='0';input.max='99';input.step='1';input.value=goals;input.setAttribute('aria-label','Gols de '+team.name);input.addEventListener('input',update);pair.push(input);
       if(pair.length===1) row.append(name,scoreStepper(input),'×');else row.append(scoreStepper(input),name);
     }

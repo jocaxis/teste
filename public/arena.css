@@ -54,3 +54,32 @@ html[data-theme=light] #standings .form-D{background:#ffe1e5;color:#941b35}
 .rotation-slot > button.pin-game:hover,.rotation-slot > button.pin-game:active{transform:none;box-shadow:none}
 .rotation-slot .pin-game svg{display:block;pointer-events:none}
 .rotation-slot > .tick,.rotation-slot > .event-card{padding-right:2rem}
+
+/* A classificação utiliza as mesmas colunas e o mesmo estilo nas três páginas. */
+.standings-shared th,.standings-shared td{padding-inline:.42rem;white-space:nowrap}
+.standings-shared tbody tr:first-child{background:color-mix(in srgb,var(--lime) 12%,var(--panel))}
+.standings-shared .drop td:first-child{box-shadow:inset 3px 0 var(--danger)}
+.standings-note{display:block;margin:.6rem 0 .15rem;color:var(--muted);font-size:.78rem;white-space:normal}
+.standings-shared .form-V{background:#073d2a;color:#acf1d3}
+.standings-shared .form-E{background:#363c45;color:#f0f2f6}
+.standings-shared .form-D{background:#681f2c;color:#ffdbe0}
+html[data-theme=light] .standings-shared .form-V{background:#d4f3e4;color:#0b653f}
+html[data-theme=light] .standings-shared .form-E{background:#e2e5ea;color:#3b424d}
+html[data-theme=light] .standings-shared .form-D{background:#ffe1e5;color:#941b35}
+#sim.working-layout,.predict-layout.working-layout{display:grid;grid-template-columns:minmax(245px,31%) minmax(0,1fr);align-items:start;gap:1rem}
+#sim.working-layout[hidden]{display:none}
+.working-layout>section{min-width:0}
+#sim.working-layout .sim-panel,.predict-layout.working-layout>.arena-panel{padding:.75rem}
+.working-layout>section .table-wrap{overflow-x:auto;overscroll-behavior-inline:contain}
+.working-layout .fixture,#sim.working-layout .fixture{padding:.3rem .35rem;margin:.35rem 0;gap:.25rem;border-radius:6px}
+.working-layout .fixture .club-cell,#sim.working-layout .fixture .club-cell{font-size:.78rem;line-height:1.16;min-width:0;gap:.25rem;overflow-wrap:anywhere}
+.working-layout .fixture .club-cell:first-child{flex-direction:row-reverse;text-align:right}
+.working-layout .fixture .club-cell img{width:17px;height:17px}
+.working-layout .fixture .score-stepper,#sim.working-layout .score-stepper{grid-template-columns:1.2rem 1.25rem 1.2rem}
+.working-layout .fixture button,.working-layout .fixture input{min-height:1.8rem;padding:.12rem 0;margin:0}
+.working-layout .fixture button{width:100%;line-height:1}
+@media(max-width:900px){
+ #sim.working-layout,.predict-layout.working-layout{grid-template-columns:minmax(0,1fr)}
+ .working-layout .fixture{max-width:40rem}
+}
+

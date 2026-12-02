@@ -1,5 +1,6 @@
+import {standingsTable} from './standings-table.mjs';
 import {normalizeClubNames} from './competition.mjs';
-import {crest,formOf,relegated,matchEvents} from './competition.mjs';
+import {crest,matchEvents} from './competition.mjs';
 import { overview,positions,slide } from './arena.mjs';
 const get = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
@@ -60,51 +61,14 @@ function formatStatus(match) {
   return match.status === 'live' && match.minute !== null ? label + ' · ' + match.minute + '′' : label;
 }
 
-function clubStats(row){
- const games=snapshot.matches.filter(g=>g.status==='finished' && (g.home.id===row.team.id||g.away.id===row.team.id));
- let gf=0,ga=0,draw=0,loss=0,yellow=0,red=0,coverY=0,coverR=0;
- for(const g of games){const home=g.home.id===row.team.id;const a=home?g.homeGoals:g.awayGoals,b=home?g.awayGoals:g.homeGoals;
- if(a!=null&&b!=null){gf+=a;ga+=b;draw+=Number(a===b);loss+=Number(a<b)}
- const stat=g.details?.statistics?.find(t=>t.team?.id===row.team.id)?.statistics??[];
- for(const [kind,isYellow] of [['Yellow Cards',true],['Red Cards',false]]){const item=stat.find(v=>v.type===kind);if(!item||item.value==null)continue;if(isYellow){yellow+=Number(item.value);coverY++}else{red+=Number(item.value);coverR++}}
- }
- const full=games.length===row.played;
- return [full?draw:'—',full?loss:'—',full?gf:'—',full?ga:'—',row.goalDiff,coverY?yellow:'—',coverR?red:'—'];
-}
 function renderStandings(rows) {
   const container = get('standings');
   if (!rows.length) {
-    container.replaceChildren(element('p', 'Classificação indisponível.', 'empty'));
+    container.replaceChildren(element('p','Classificação indisponível.','empty'));
     return;
   }
-  const table = element('table');
-  table.setAttribute('aria-label', 'Classificação do Brasileirão Série A');
-  const heading = table.createTHead().insertRow();
-  const labels = [['Pos.', 'Posição'], ['Clube', 'Clube'], ['Pts', 'Pontos'], ['J', 'Jogos'], ['V', 'Vitórias'], ['E','Empates'],['D','Derrotas'],['GP','Gols pró'],['GC','Gols contra'],['SG','Saldo de gols'],['CA*','Cartões amarelos importados'],['CV*','Cartões vermelhos importados'],['Forma','Últimos cinco jogos']];
-  for (const [short, full] of labels) {
-    const cell = element('th', short);
-    cell.scope = 'col';
-    cell.setAttribute('aria-label', full);
-    heading.append(cell);
-  }
-  const body = table.createTBody();
-  const down=relegated(snapshot);
-  for (const row of [...rows].sort((a, b) => a.rank - b.rank)) {
-    const tr = body.insertRow();
-    const name = element('th');
-    const club = element('span',undefined,'club-cell');
-    const url=crest(row.team.name);
-    if(url){const badge=element('img');badge.src=url;badge.alt='';badge.width=23;badge.height=23;club.append(badge)}
-    club.append(element('span',row.team.name));name.append(club);
-    if(down.has(row.team.id))name.append(element('small','Matematicamente rebaixado','relegated'));
-    const form=element('td');const badges=element('div',undefined,'form-five');
-    for(const result of formOf(row.team.id,snapshot.matches)){const chip=element('abbr',result,'form-'+result);chip.title={V:'Vitória',E:'Empate',D:'Derrota'}[result];chip.setAttribute('aria-label',chip.title);badges.append(chip)}
-    if(!badges.childElementCount)badges.textContent='—';
-    form.append(badges);
-    name.scope = 'row';
-    tr.append(element('td', row.rank), name, element('td', row.points, 'points'), element('td', row.played), element('td', row.wins), ...clubStats(row).map(v=>element('td',v)),form); 
-  }
-  container.replaceChildren(table,element('small','* Cartões somados apenas nas partidas com estatística disponível. V: vitória · E: empate · D: derrota (mais recente à direita). Escudos: FootyLogos.'));
+  const {table,note}=standingsTable(snapshot,rows);
+  container.replaceChildren(table,note);
 }
 
 const labels = {
