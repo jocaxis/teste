@@ -1,0 +1,24 @@
+html:not([data-theme="light"]){--bg:#0c110f;--panel:#1b2521;--line:#42554b;--ink:#f4faf6;--muted:#bdccc4}
+.wordmark .arena-wordmark,.site-header .brand .arena-wordmark{font:850 clamp(1rem,2.55vw,1.62rem)/1.24 var(--title,system-ui);letter-spacing:-.055em;white-space:nowrap;color:var(--ink);padding-block:.16em}
+.wordmark .arena-wordmark b,.site-header .brand .arena-wordmark b{display:inline;color:var(--lime);font:inherit;letter-spacing:inherit}
+.standings-legend{display:flex;flex-wrap:wrap;gap:.4rem .9rem;margin:.65rem 0 0;color:var(--muted);font-size:.78rem}
+.standings-legend small{flex-basis:100%}
+.zone-libertadores::before,.zone-sulamericana::before{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:50%;margin-right:.33rem;background:#65a5ff}
+.zone-sulamericana::before{background:#df9c44}
+#standings tr[data-zone="libertadores"] td:first-child{box-shadow:inset 3px 0 #65a5ff}
+#standings tr[data-zone="sulamericana"] td:first-child{box-shadow:inset 3px 0 #df9c44}
+.team-info-trigger{cursor:help;border-radius:4px}
+.team-info-trigger:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.team-popup{position:fixed;z-index:100;width:max-content;max-width:min(305px,calc(100vw - 16px));border:1px solid var(--line);border-radius:.65rem;background:var(--panel);color:var(--ink);padding:.68rem .9rem;box-shadow:0 8px 24px #0005;pointer-events:none;overflow-wrap:anywhere;animation:tooltip-enter .18s ease-out}
+.team-popup span{display:block;font-size:.83rem;color:var(--muted);margin-top:.2rem}
+.team-popup[hidden],.standings-legend[hidden],#standings .relegated[hidden]{display:none!important}
+html:not([data-theme="light"]) .club-cell img,html:not([data-theme="light"]) .score-team img{background:#e4eee8;border-radius:5px;padding:2px;object-fit:contain}
+.advertising-slot{display:grid;place-content:center;justify-items:center;min-height:clamp(10rem,18vw,15rem);background:var(--bg);border:1px dashed var(--line);text-align:center;color:var(--muted);text-decoration:none}
+.advertising-slot:hover,.advertising-slot:focus-visible{border-color:var(--lime);color:var(--ink)}
+.advertising-slot small{margin-top:.22rem}
+button,.outline-link,.advertising-slot{transition:background-color .19s,border-color .19s,color .19s,transform .17s,box-shadow .19s}
+button:not(:disabled):hover,.outline-link:hover,.advertising-slot:hover{transform:translateY(-2px);box-shadow:0 4px 10px #0002}
+button:not(:disabled):active,.outline-link:active,.advertising-slot:active{transform:translateY(0) scale(.97)}
+@keyframes tooltip-enter{from{opacity:0;transform:translateY(3px)}}
+@media(max-width:740px){.wordmark .arena-wordmark{white-space:normal;line-height:1.05}.wordmark .arena-wordmark b{display:block}.advertising-slot{width:100%}}
+@media(prefers-reduced-motion:reduce){button,.outline-link,.advertising-slot,.team-popup{animation:none;transition:none;transform:none!important}}
