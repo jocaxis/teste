@@ -1,7 +1,7 @@
 const names = {
  'athletico-paranaense':['Athletico Paranaense','Atletico Paranaense','Athletico PR','Atletico PR'],
  'atletico-mineiro':['Atletico Mineiro','Atletico MG'],
- bahia:['Bahia'],botafogo:['Botafogo','Botafogo RJ'],chapecoense:['Chapecoense','Chapecoense AF'],
+ bahia:['Bahia'],botafogo:['Botafogo','Botafogo RJ'],chapecoense:['Chapecoense','Chapecoense AF','Chapecoense SC'],
  'club-de-remo':['Remo','Club do Remo','Clube do Remo','Club de Remo'],corinthians:['Corinthians'],coritiba:['Coritiba'],
  cruzeiro:['Cruzeiro'],flamengo:['Flamengo'],fluminense:['Fluminense'],gremio:['Gremio'], 'mirassol-fc':['Mirassol','Mirassol FC'],
  palmeiras:['Palmeiras'],'rb-bragantino':['RB Bragantino','Red Bull Bragantino','Bragantino'],'santos-fc':['Santos','Santos FC'],
@@ -39,7 +39,9 @@ export function relegated(data){
 export function roundGames(matches){
  const order=g=>Date.parse(g.kickoff)||0;
  const active=matches.filter(g=>g.status==='live').sort((a,b)=>order(b)-order(a));
- const latest=active[0]??matches.filter(g=>g.status==='finished').sort((a,b)=>order(b)-order(a))[0]??matches.slice().sort((a,b)=>order(a)-order(b))[0];
+ const now=Date.now();
+ const upcoming=matches.filter(g=>g.status==='scheduled'&&order(g)>=now-5*60_000&&order(g)<=now+24*3600_000).sort((a,b)=>order(a)-order(b));
+ const latest=active[0]??upcoming[0]??matches.filter(g=>g.status==='finished').sort((a,b)=>order(b)-order(a))[0]??matches.slice().sort((a,b)=>order(a)-order(b))[0];
  if(!latest)return [];
  return matches.filter(g=>g.round===latest.round||g.status==='live').sort((a,b)=>Number(b.status==='live')-Number(a.status==='live')||order(a)-order(b));
 }

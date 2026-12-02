@@ -17,7 +17,7 @@ function showRanking(list){
  const card=tag(rank<=3?'article':'li');card.append(tag('strong',rank+'º · '+r.name),tag('p',r.points+' pts · '+r.exact+' placares exatos · '+r.drops+' rebaixados'));(rank<=3?$('podium'):$('others')).append(card)});
 }
 try{
- const response=await fetch('/snapshot.json');const s=normalizeClubNames(await response.json());const games=s.matches.filter(g=>g.round==='38');
+ const response=await fetch('/snapshot.json?season=2024');const s=normalizeClubNames(await response.json());const games=s.matches.filter(g=>g.round==='38');
  if(s.season!==2024||games.length!==10)throw Error();
  $('nickname').value=draft.name;$('nickname').oninput=()=>{draft.name=$('nickname').value;persist()};
  function update(){

@@ -5,11 +5,17 @@ import {strip,positions,slide} from './arena.mjs';
 import { classify } from './ranking.mjs';
 const el=id=>document.getElementById(id);
 try {
-  const response=await fetch('/snapshot.json');
+  const historic=new URLSearchParams(location.search).get('season')==='2024';
+  const response=await fetch(historic?'/snapshot.json?season=2024':'/snapshot.json');
   if(!response.ok) throw Error();
   const s=normalizeClubNames(await response.json());
   const games=s.matches.filter(m=>m.round==='38');
-  if(s.season!==2024 || games.length!==10 || s.matches.length!==380 || s.standings.length!==20) throw Error();
+  if(![2024,2026].includes(s.season) || games.length!==10 || s.matches.length!==380 || s.standings.length!==20) throw Error();
+  if(s.matches.some(m=>m.round!=='38'&&(m.status!=='finished'||!Number.isInteger(m.homeGoals)||!Number.isInteger(m.awayGoals))))throw Error();
+  el('sim-season').textContent='Brasileirão '+s.season+' · Rodada 38';
+  const canReplay=games.every(g=>g.status==='finished');
+  el('play').disabled=!canReplay;
+  if(!canReplay)el('report').textContent='Ajuste os placares manualmente. O replay fica disponível após o encerramento.';
   const inputs=new Map();
   const official=new Map(s.standings.map(t=>[t.team.id,t.rank]));
   function updateRelegation(rows,count,total){
@@ -56,14 +62,14 @@ try {
     const pair=[];
     for(const [team,goals] of [[g.home,g.homeGoals],[g.away,g.awayGoals]]){
       const name=clubLabel(team);
-      const input=document.createElement('input');input.type='number';input.min='0';input.max='99';input.step='1';input.value=goals;input.setAttribute('aria-label','Gols de '+team.name);input.addEventListener('input',update);pair.push(input);
+      const input=document.createElement('input');input.type='number';input.min='0';input.max='99';input.step='1';input.value=goals??'';input.setAttribute('aria-label','Gols de '+team.name);input.addEventListener('input',update);pair.push(input);
       if(pair.length===1) row.append(name,scoreStepper(input),'×');else row.append(scoreStepper(input),name);
     }
     inputs.set(g.id,pair);el('matches').append(row);
   }
   function reset(real){
     for(const g of games){
-      const [a,b]=inputs.get(g.id);a.value=real?g.homeGoals:'';b.value=real?g.awayGoals:'';
+      const [a,b]=inputs.get(g.id);a.value=real?(g.homeGoals??''):'';b.value=real?(g.awayGoals??''):'';
     }
     update();
   }
@@ -139,4 +145,4 @@ try {
   function manual(real){stop();el('coverage').textContent='';el('report').textContent='';reset(real);}
   el('restore').onclick=()=>manual(true);el('clear').onclick=()=>manual(false);
   el('sim').hidden=false;update();
-} catch {el('status').textContent='Não foi possível carregar a temporada completa de 2024. Confira o arquivo snapshot.json do portal.';}
+} catch {el('status').textContent='Ainda não há uma temporada pronta para a simulação da rodada 38. Confira o arquivo snapshot.json do portal.';}

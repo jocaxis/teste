@@ -1,3 +1,4 @@
+import {setStandingsSnapshot} from './ajustes-arena.mjs';
 import {standingsTable} from './standings-table.mjs';
 import {normalizeClubNames} from './competition.mjs';
 import {crest,matchEvents} from './competition.mjs';
@@ -207,7 +208,7 @@ async function readSnapshot(path) {
 }
 
 async function refresh() {
-  if (updating) return;
+  if (updating || (snapshot && document.hidden)) return;
   updating = true;
   const feed = get('feed');
   try {
@@ -221,7 +222,7 @@ async function refresh() {
     const stale = String(live && age > 15 * 60_000);
     const changed = snapshot?.generatedAt !== data.generatedAt || snapshot?.source !== data.source || feed.dataset.stale !== stale;
     const message = live
-      ? 'Fonte API-Football · Temporada ' + data.season + ' · Importado em ' + date.format(new Date(data.generatedAt)) + (stale === 'true' && data.matches.some((match) => match.status === 'live') ? ' · Atualização pendente' : '')
+      ? 'API-Football · Temporada ' + data.season + ' · Placares consultados em ' + date.format(new Date(data.generatedAt)) + (data.standingsUpdatedAt ? ' · Tabela oficial em ' + date.format(new Date(data.standingsUpdatedAt)) : '') + (stale === 'true' && data.matches.some((match) => match.status === 'live') ? ' · Atualização pendente' : '')
       : 'Modo demonstração · Clubes, partidas e placares fictícios';
     feed.dataset.demo = String(!live);
     feed.dataset.stale = stale;
@@ -234,6 +235,7 @@ async function refresh() {
     overview(data);
     const before=positions(get("standings"));
     renderStandings(data.standings);
+    setStandingsSnapshot(data);
     slide(get("standings"),before);
     notifyPositionChanges(previous,data);
     if (matchId) renderDetail();
@@ -253,3 +255,4 @@ async function refresh() {
 
 await refresh();
 setInterval(refresh, 60_000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
