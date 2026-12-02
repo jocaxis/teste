@@ -13,12 +13,12 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="/" aria-label="Arquibancada Digital, início"><span class="brand-mark" aria-hidden="true">AD</span><span>ARQUIBANCADA <b>DIGITAL</b></span></a>
-      <nav aria-label="Navegação principal"><a href="/#jogos">Jogos</a><a href="/#classificacao">Classificação</a><a href="/simulador">Simulador</a></nav>
+      <nav aria-label="Navegação principal"><a href="/#eventos">Jogos</a><a href="/#classificacao">Classificação</a><a href="/simulador">Simulador</a></nav>
     </div>
   </header>
   <main id="conteudo" class="wrap">
     <div class="hero">
-      <div><p class="competition"><span id="round-label">Campeonato Brasileiro</span></p><h1>BRASILEIRÃO<br><em>SÉRIE A</em></h1></div>
+      <div><p class="competition"><img class="league-crest" src="/escudos/brasileirao-serie-a.svg" alt="" width="28" height="28"> <span id="round-label">Campeonato Brasileiro</span></p><h1>BRASILEIRÃO<br><em>SÉRIE A</em></h1></div>
       
     </div>
     <div class="feed" id="feed" role="status">Carregando a central de jogos…</div>
@@ -26,19 +26,10 @@
 <aside id="rail-left"></aside>      <section id="classificacao" aria-labelledby="standings-title">
         <div class="section-head"><h2 id="standings-title">Classificação</h2></div>
         <div id="standings" class="table-wrap"></div>
-      </section><aside id="rail-right"></aside>      <section id="jogos" aria-labelledby="games-title">
-        <div class="section-head"><h2 id="games-title">Central de jogos</h2><span id="match-count" class="muted" aria-live="polite"></span></div>
-        <form id="filters" class="filters">
-          <label>Rodada<select id="round"><option value="">Todas</option></select></label>
-          <label>Clube<select id="team"><option value="">Todos</option></select></label>
-          <label>Situação<select id="status"><option value="">Todas</option><option value="live">Em jogo</option><option value="scheduled">A iniciar</option><option value="finished">Encerradas</option><option value="other">Outras</option></select></label>
-        </form>
-        <div id="games-list" class="games-list"></div>
-        <div id="pager" class="pager" hidden><button id="previous" type="button">Anterior</button><span id="page-number"></span><button id="next" type="button">Próxima</button></div>
-      </section>
+      </section><aside id="rail-right"></aside>
 
     </div>
-    <section id="match-detail" aria-labelledby="match-title" hidden></section>
+    <p id="event-announcement" class="visually-hidden" role="status"></p><section id="match-detail" aria-labelledby="match-title" hidden></section>
   </main>
   <footer class="wrap footer"><a href="/">Arquibancada Digital</a><span>Brasileirão Série A</span></footer>
   <noscript><p class="wrap">Ative o JavaScript para consultar jogos e classificação.</p></noscript>

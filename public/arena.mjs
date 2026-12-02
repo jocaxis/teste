@@ -1,10 +1,11 @@
+import {roundGames,matchEvents,eventKeys} from './competition.mjs';
 const $=id=>document.getElementById(id);
 function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 const root=document.documentElement;
 root.dataset.theme=localStorage.getItem('arena-theme')||'dark';
 root.classList.toggle('compact',localStorage.getItem('arena-compact')==='1');
 const header=document.querySelector('header');
-header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><select id="accent" aria-label="Cor de destaque"><option value="emerald">Esmeralda</option><option value="blue">Azul</option><option value="gold">Âmbar</option></select><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#jogos">Jogos</a><a href="/simulador">Simulador</a><a href="/#resumo">Estatísticas</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
+header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><select id="accent" aria-label="Cor de destaque"><option value="emerald">Esmeralda</option><option value="blue">Azul</option><option value="gold">Âmbar</option></select><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#eventos">Eventos</a><a href="/simulador">Simulador</a><a href="/#resumo">Estatísticas</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
 const accent=document.getElementById('accent');
 accent.value=localStorage.getItem('arena-accent')||'emerald';
 root.dataset.accent=accent.value;
@@ -32,8 +33,8 @@ export function strip(games,scenario){
 }
 function panel(parent,title,id){const p=node('section',null,'arena-panel');if(id)p.id=id;p.append(node('h2',title));parent.append(p);return p}
 export function overview(data){
- const round=Math.max(...data.matches.map(g=>Number(g.round)||0));
- const games=data.matches.filter(g=>Number(g.round)===round);
+ const games=roundGames(data.matches);
+ const round=games.find(g=>g.status==='live')?.round??games[0]?.round??'—';
  strip(games);
  if(!$('rail-left'))return;
  const left=$('rail-left'),right=$('rail-right');left.replaceChildren();right.replaceChildren();
@@ -44,10 +45,7 @@ export function overview(data){
  const title=panel(left,ended?'Campeão':'Disputa pelo título');if(ended)risk.append(node('small','Z4 confirmado · rodada encerrada'));if(rows[0])title.append(node('strong',rows[0].team.name,'winner'),node('p',rows[0].points+' pontos · 1º lugar'));
  const summary=panel(left,'Resumo da rodada','resumo');
  for(const [name,val] of [['Gols marcados',games.reduce((n,g)=>n+(g.homeGoals??0)+(g.awayGoals??0),0)],['Partidas encerradas',games.filter(g=>g.status==='finished').length]])summary.append(node('p',name),node('strong',val,'winner'));
- const feed=panel(right,'Últimos eventos');
- const events=games.flatMap(g=>(g.details?.events??[]).map(e=>({e,g,time:Date.parse(g.kickoff)+60000*((e.time?.elapsed??0)+(e.time?.extra??0))}))).sort((a,b)=>b.time-a.time);
- for(const {g,e} of events.slice(0,5)){const a=node('a',null,'event');a.href='/?jogo='+g.id;a.append(node('small',(e.time?.elapsed??'—')+(e.time?.extra?'+'+e.time.extra:'')+'′'),node('b',({Goal:'Gol',subst:'Substituição',Card:'Cartão',Var:'VAR'})[e.type]??e.type),node('span',e.player?.name||g.home.name));feed.append(a)}
- if(!events.length)feed.append(node('p','Sem lances importados nesta rodada.'));
+ renderEventCards(right,games,data.season);
  const pred=panel(right,'Palpites da rodada','palpites');pred.append(node('p','Simule os resultados e dispute o pódio.'));
  const link=node('a','Preencher placares e ver pódio','back');link.href='/palpites';pred.append(link);
  const ad=panel(right,'Publicidade');ad.classList.add('ad');ad.append(node('p','Espaço para patrocinadores'));
@@ -55,3 +53,31 @@ export function overview(data){
 }
 export function positions(container){return new Map([...container.querySelectorAll('tbody tr')].map(tr=>[tr.cells[1]?.textContent,tr.getBoundingClientRect().top]))}
 export function slide(container,before){if(!before.size||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(const tr of container.querySelectorAll('tbody tr')){const y=before.get(tr.cells[1]?.textContent);const dy=y-tr.getBoundingClientRect().top;if(Number.isFinite(dy)&&dy)tr.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:280})}}
+const seenGames=new Map();
+let observedSeason;
+const eventName=e=>({'Yellow Card':'Cartão amarelo','Red Card':'Cartão vermelho','Second Yellow card':'Segundo amarelo','Own Goal':'Gol contra','Missed Penalty':'Pênalti perdido'})[e.detail]??({Goal:'Gol',Card:'Cartão',subst:'Substituição',Var:'VAR'})[e.type]??e.detail??'Novo lance';
+function renderEventCards(parent,games,season){
+ if(season!==observedSeason){seenGames.clear();observedSeason=season}
+ const panelNode=panel(parent,'Últimos eventos','eventos');
+ const alerts=[];
+ if(!games.length)panelNode.append(node('p','Nenhum jogo disponível.'));
+ for(const g of games){
+  const entries=eventKeys(matchEvents(g));
+  const previous=seenGames.get(g.id);
+  const keys=new Set(entries.map(({key})=>key));
+  const fresh=previous?entries.filter(({key})=>!previous.keys.has(key)):[];
+  const score=[g.homeGoals,g.awayGoals];
+  const scoreChanged=previous&&score.every(Number.isInteger)&&previous.score.every(Number.isInteger)&&score.some((v,i)=>v!==previous.score[i]);
+  const notice=fresh.length?fresh.map(({event})=>eventName(event)).join(' · '):scoreChanged?'Placar atualizado':'';
+  seenGames.set(g.id,{keys,score});
+  const a=node('a',null,'event-card');a.href='/?jogo='+g.id;
+  const scoreText=(score[0]??'–')+' × '+(score[1]??'–');
+  a.append(node('small',g.status==='live'&&$('feed')?.dataset.stale==='true'?'Atualização pendente':g.statusLabel??({finished:'Encerrado',live:'Em jogo',scheduled:'A iniciar'})[g.status]??'Partida'),node('b',g.home.name+' × '+g.away.name),node('strong',scoreText));
+  const recent=entries.slice().sort((x,y)=>(y.event.time?.elapsed??-1)-(x.event.time?.elapsed??-1)||(y.event.time?.extra??0)-(x.event.time?.extra??0))[0]?.event;
+  if(recent){const minute=recent.time?.elapsed;const extra=recent.time?.extra; a.append(node('span',[minute!=null?minute+(extra?'+'+extra:'')+'′':'',eventName(recent),recent.player?.name].filter(Boolean).join(' · ')))}
+  if(notice){a.classList.add('event-new');a.append(node('small','Novo · '+notice,'event-notice'));alerts.push(g.home.name+' × '+g.away.name+' · '+notice)}
+  panelNode.append(a);
+ }
+ const live=$('event-announcement');if(live)live.textContent=alerts.join('. ');
+}
+

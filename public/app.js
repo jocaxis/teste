@@ -1,14 +1,10 @@
+import {crest,formOf,relegated,matchEvents} from './competition.mjs';
 import { overview,positions,slide } from './arena.mjs';
 const get = (id) => document.getElementById(id);
 const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
-const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-const order = new Intl.Collator('pt-BR', { numeric: true });
 const statusText = { live: 'Em jogo', scheduled: 'A iniciar', finished: 'Encerrado', other: 'Alterado' };
-const filters = ['round', 'team', 'status'].map(get);
 const matchId = new URLSearchParams(location.search).get('jogo');
-const pageSize = 8;
 let snapshot;
-let page = 0;
 let updating = false;
 
 function element(tag, value, className) {
@@ -16,19 +12,6 @@ function element(tag, value, className) {
   if (value !== undefined) node.textContent = value;
   if (className) node.className = className;
   return node;
-}
-
-function fillSelect(select, choices, firstLabel) {
-  const previous = select.value;
-  select.replaceChildren(new Option(firstLabel, ''), ...choices.map(([value, label]) => new Option(label, value)));
-  select.value = choices.some(([value]) => String(value) === previous) ? previous : '';
-}
-
-function setupFilters(matches) {
-  const rounds = [...new Map(matches.map((match) => [match.round, match.roundLabel]))];
-  const teams = [...new Map(matches.flatMap((match) => [match.home, match.away]).map((team) => [team.id, team.name]))];
-  fillSelect(get('round'), rounds.sort(([a], [b]) => order.compare(a, b)), 'Todas');
-  fillSelect(get('team'), teams.sort(([, a], [, b]) => order.compare(a, b)), 'Todos');
 }
 
 function scoreLine(match) {
@@ -44,37 +27,6 @@ function formatStatus(match) {
   return match.status === 'live' && match.minute !== null ? label + ' · ' + match.minute + '′' : label;
 }
 
-function gameCard(match) {
-  const card = element('a', undefined, 'game');
-  card.href = '/?' + new URLSearchParams({ jogo: String(match.id) });
-  card.dataset.status = get('feed').dataset.stale === 'true' ? 'other' : match.status;
-  const meta = element('div', undefined, 'game-meta');
-  meta.append(element('span', match.roundLabel), element('span', formatStatus(match), 'game-state'), element('span', clock.format(new Date(match.kickoff))));
-  card.append(meta, scoreLine(match), element('div', date.format(new Date(match.kickoff)) + (match.venue ? ' · ' + match.venue : ''), 'game-venue'));
-  return card;
-}
-
-function renderGames() {
-  const [round, team, status] = filters.map((select) => select.value);
-  const now = Date.now();
-  const matches = snapshot.matches.filter((match) =>
-    (!round || match.round === round) &&
-    (!team || String(match.home.id) === team || String(match.away.id) === team) &&
-    (!status || match.status === status));
-  matches.sort((a, b) =>
-    Number(b.status === 'live') - Number(a.status === 'live') ||
-    Math.abs(Date.parse(a.kickoff) - now) - Math.abs(Date.parse(b.kickoff) - now));
-  const pages = Math.max(1, Math.ceil(matches.length / pageSize));
-  page = Math.min(page, pages - 1);
-  get('match-count').textContent = matches.length === 1 ? '1 partida' : matches.length + ' partidas';
-  const cards = matches.slice(page * pageSize, (page + 1) * pageSize).map(gameCard);
-  get('games-list').replaceChildren(...(cards.length ? cards : [element('p', 'Nenhuma partida para os filtros selecionados.', 'empty')]));
-  get('pager').hidden = pages < 2;
-  get('page-number').textContent = (page + 1) + ' de ' + pages;
-  get('previous').disabled = page === 0;
-  get('next').disabled = page >= pages - 1;
-}
-
 function clubStats(row){
  const games=snapshot.matches.filter(g=>g.status==='finished' && (g.home.id===row.team.id||g.away.id===row.team.id));
  let gf=0,ga=0,draw=0,loss=0,yellow=0,red=0,coverY=0,coverR=0;
@@ -84,7 +36,7 @@ function clubStats(row){
  for(const [kind,isYellow] of [['Yellow Cards',true],['Red Cards',false]]){const item=stat.find(v=>v.type===kind);if(!item||item.value==null)continue;if(isYellow){yellow+=Number(item.value);coverY++}else{red+=Number(item.value);coverR++}}
  }
  const full=games.length===row.played;
- return [full?draw:'—',full?loss:'—',full?gf:'—',full?ga:'—',row.goalDiff,coverY?yellow:'—',coverR?red:'—',coverY+'/'+coverR+' de '+row.played];
+ return [full?draw:'—',full?loss:'—',full?gf:'—',full?ga:'—',row.goalDiff,coverY?yellow:'—',coverR?red:'—'];
 }
 function renderStandings(rows) {
   const container = get('standings');
@@ -95,7 +47,7 @@ function renderStandings(rows) {
   const table = element('table');
   table.setAttribute('aria-label', 'Classificação do Brasileirão Série A');
   const heading = table.createTHead().insertRow();
-  const labels = [['Pos.', 'Posição'], ['Clube', 'Clube'], ['Pts', 'Pontos'], ['J', 'Jogos'], ['V', 'Vitórias'], ['E','Empates'],['D','Derrotas'],['GP','Gols pró'],['GC','Gols contra'],['SG','Saldo de gols'],['CA*','Cartões amarelos importados'],['CV*','Cartões vermelhos importados'],['Cob.','Jogos com dados de cartões']];
+  const labels = [['Pos.', 'Posição'], ['Clube', 'Clube'], ['Pts', 'Pontos'], ['J', 'Jogos'], ['V', 'Vitórias'], ['E','Empates'],['D','Derrotas'],['GP','Gols pró'],['GC','Gols contra'],['SG','Saldo de gols'],['CA*','Cartões amarelos importados'],['CV*','Cartões vermelhos importados'],['Forma','Últimos cinco jogos']];
   for (const [short, full] of labels) {
     const cell = element('th', short);
     cell.scope = 'col';
@@ -103,13 +55,23 @@ function renderStandings(rows) {
     heading.append(cell);
   }
   const body = table.createTBody();
+  const down=relegated(snapshot);
   for (const row of [...rows].sort((a, b) => a.rank - b.rank)) {
     const tr = body.insertRow();
-    const name = element('th', row.team.name);
+    const name = element('th');
+    const club = element('span',undefined,'club-cell');
+    const url=crest(row.team.name);
+    if(url){const badge=element('img');badge.src=url;badge.alt='';badge.width=23;badge.height=23;club.append(badge)}
+    club.append(element('span',row.team.name));name.append(club);
+    if(down.has(row.team.id))name.append(element('small','Matematicamente rebaixado','relegated'));
+    const form=element('td');const badges=element('div',undefined,'form-five');
+    for(const result of formOf(row.team.id,snapshot.matches)){const chip=element('abbr',result,'form-'+result);chip.title={V:'Vitória',E:'Empate',D:'Derrota'}[result];chip.setAttribute('aria-label',chip.title);badges.append(chip)}
+    if(!badges.childElementCount)badges.textContent='—';
+    form.append(badges);
     name.scope = 'row';
-    tr.append(element('td', row.rank), name, element('td', row.points, 'points'), element('td', row.played), element('td', row.wins), ...clubStats(row).map(v=>element('td',v))); 
+    tr.append(element('td', row.rank), name, element('td', row.points, 'points'), element('td', row.played), element('td', row.wins), ...clubStats(row).map(v=>element('td',v)),form); 
   }
-  container.replaceChildren(table,element('small','* Cartões somados apenas nas partidas com estatística disponível. Cobertura: jogos com amarelos/vermelhos informados.'));
+  container.replaceChildren(table,element('small','* Cartões somados apenas nas partidas com estatística disponível. V: vitória · E: empate · D: derrota (mais recente à direita). Escudos: FootyLogos.'));
 }
 
 const labels = {
@@ -126,7 +88,7 @@ const labels = {
 
 function renderCoverage(match) {
   const coverage = element('div', undefined, 'coverage');
-  if (!match.details) {
+  if (!match.details && !match.events?.length) {
     coverage.append(element('p', 'Lances, escalações e estatísticas ainda não foram importados para esta partida.', 'muted'));
     return coverage;
   }
@@ -144,7 +106,7 @@ function renderCoverage(match) {
     coverage.append(section);
     return section;
   }
-  const events = match.details.events ?? [];
+  const events = matchEvents(match);
   const timeline = panel('Lances', 'lances', events);
   if (events.length) {
     const list = element('ol', undefined, 'events');
@@ -158,7 +120,7 @@ function renderCoverage(match) {
     }
     timeline.append(list);
   }
-  const lineups = match.details.lineups ?? [];
+  const lineups = match.details?.lineups ?? [];
   const formations = panel('Escalações', 'escalacoes', lineups);
   if (lineups.length) {
     const columns = element('div', undefined, 'lineup-grid');
@@ -179,7 +141,7 @@ function renderCoverage(match) {
     }
     formations.append(columns);
   }
-  const stats = match.details.statistics ?? [];
+  const stats = match.details?.statistics ?? [];
   const statistics = panel('Estatísticas', 'estatisticas', stats);
   if (stats.length) {
     const table = element('table');
@@ -207,8 +169,8 @@ function renderCoverage(match) {
 
 function renderDetail() {
   const section = get('match-detail');
-  const back = element('a', 'Voltar aos jogos', 'back');
-  back.href = '/#jogos';
+  const back = element('a', 'Voltar à classificação', 'back');
+  back.href = '/#classificacao';
   const match = snapshot.matches.find((item) => String(item.id) === matchId);
   const heading = element('h2', match ? 'Resumo da partida' : 'Partida indisponível');
   heading.id = 'match-title';
@@ -262,17 +224,15 @@ async function refresh() {
     if (!changed) return;
     get('match-detail').hidden = !matchId;
     get('dashboard').hidden = !!matchId;
-    setupFilters(data.matches);
     overview(data);
     const before=positions(get("standings"));
     renderStandings(data.standings);
     slide(get("standings"),before);
-    renderGames();
     if (matchId) renderDetail();
   } catch {
     if (snapshot?.source === 'api-football' && feed.dataset.stale !== 'true') {
       feed.dataset.stale = 'true';
-      renderGames();
+      overview(snapshot);
       if (matchId) renderDetail();
     }
     feed.textContent = snapshot?.source === 'api-football'
@@ -283,9 +243,5 @@ async function refresh() {
   }
 }
 
-for (const filter of filters) filter.addEventListener('change', () => { page = 0; renderGames(); });
-get('filters').addEventListener('submit', (event) => event.preventDefault());
-get('previous').addEventListener('click', () => { page--; renderGames(); });
-get('next').addEventListener('click', () => { page++; renderGames(); });
 await refresh();
 setInterval(refresh, 60_000);
