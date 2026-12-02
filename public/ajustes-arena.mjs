@@ -1,3 +1,4 @@
+import {normalizeClubNames} from './competition.mjs';
 import { relegated } from './competition.mjs';
 
 const byId=id=>document.getElementById(id);
@@ -139,7 +140,7 @@ if(standings){
   pending=true;
   try{
    const response=await fetch('/snapshot.json');
-   if(response.ok){snapshot=await response.json();down=relegated(snapshot);enhance();}
+   if(response.ok){snapshot=normalizeClubNames(await response.json());down=relegated(snapshot);enhance();}
   }catch{}finally{pending=false;}
  }
  enhance();loadSnapshot();

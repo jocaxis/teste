@@ -52,3 +52,19 @@ export function eventKeys(events){
   return {event,key:key+'#'+count};
  });
 }
+export function clubDisplayName(name) {
+ return typeof name==='string' && /^vasco da gama$/i.test(name.trim()) ? 'Vasco da Gama' : name;
+}
+export function normalizeClubNames(snapshot) {
+ function update(team) {
+  if (team && typeof team.name==='string') team.name=clubDisplayName(team.name);
+ }
+ for (const row of snapshot.standings??[]) update(row.team);
+ for (const match of snapshot.matches??[]) {
+  update(match.home);update(match.away);
+  for (const records of [match.events,match.details?.events,match.details?.lineups,match.details?.statistics]) {
+   for (const record of records??[]) update(record.team);
+  }
+ }
+ return snapshot;
+}

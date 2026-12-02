@@ -1,4 +1,4 @@
-import {scenarios} from './cenarios.mjs';
+import {normalizeClubNames} from './competition.mjs';
 import {crest,formOf,relegated,matchEvents} from './competition.mjs';
 import { overview,positions,slide } from './arena.mjs';
 const get = (id) => document.getElementById(id);
@@ -6,6 +6,38 @@ const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: '
 const statusText = { live: 'Em jogo', scheduled: 'A iniciar', finished: 'Encerrado', other: 'Alterado' };
 const matchId = new URLSearchParams(location.search).get('jogo');
 let snapshot;
+let audio;
+function unlockStandingsSound(){
+  const Audio = window.AudioContext ?? window.webkitAudioContext;
+  if (!Audio || audio?.state === 'running') return;
+  try {
+    audio ??= new Audio();
+    audio.resume().catch(() => {});
+  } catch {}
+}
+if (!matchId) {
+  document.addEventListener('pointerdown', unlockStandingsSound, {passive:true});
+  document.addEventListener('keydown', unlockStandingsSound);
+}
+function notifyPositionChanges(previous, data){
+  if (matchId || document.hidden || audio?.state !== 'running' ||
+      previous?.season !== data.season || previous?.source !== data.source ||
+      data.source === 'demo') return;
+  const ranks = new Map(previous.standings.map(row => [row.team.id, row.rank]));
+  if (!data.standings.some(row => ranks.has(row.team.id) && ranks.get(row.team.id) !== row.rank)) return;
+  const tone = audio.createOscillator();
+  const volume = audio.createGain();
+  const now = audio.currentTime;
+  tone.frequency.setValueAtTime(520, now);
+  tone.frequency.linearRampToValueAtTime(660, now + .12);
+  volume.gain.setValueAtTime(0, now);
+  volume.gain.linearRampToValueAtTime(.028, now + .025);
+  volume.gain.exponentialRampToValueAtTime(.001, now + .2);
+  tone.connect(volume).connect(audio.destination);
+  tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+  tone.start(now);
+  tone.stop(now + .21);
+}
 let updating = false;
 
 function element(tag, value, className) {
@@ -207,7 +239,7 @@ async function readSnapshot(path) {
   if (!response.ok) throw new Error('Não foi possível carregar o retrato esportivo.');
   const value = await response.json();
   if (!Array.isArray(value.matches) || !Array.isArray(value.standings)) throw new Error('Formato de dados inesperado.');
-  return value;
+  return normalizeClubNames(value);
 }
 
 async function refresh() {
@@ -230,15 +262,16 @@ async function refresh() {
     feed.dataset.demo = String(!live);
     feed.dataset.stale = stale;
     if (feed.textContent !== message) feed.textContent = message;
+    const previous = snapshot;
     snapshot = data;
     if (!changed) return;
     get('match-detail').hidden = !matchId;
     get('dashboard').hidden = !!matchId;
     overview(data);
-    if(!matchId)scenarios(data);
     const before=positions(get("standings"));
     renderStandings(data.standings);
     slide(get("standings"),before);
+    notifyPositionChanges(previous,data);
     if (matchId) renderDetail();
   } catch {
     if (snapshot?.source === 'api-football' && feed.dataset.stale !== 'true') {
