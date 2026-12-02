@@ -144,5 +144,4 @@ if(standings){
  }
  enhance();loadSnapshot();
 }
-import './ajustes-arena.mjs';
-}
+
