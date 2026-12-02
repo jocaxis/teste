@@ -1,0 +1,256 @@
+{
+  "source": "demo",
+  "generatedAt": "2026-12-02T12:00:00.000Z",
+  "matches": [
+    {
+      "id": 1,
+      "round": "38",
+      "roundLabel": "Rodada 38",
+      "home": {
+        "id": 1,
+        "name": "Atlético da Serra"
+      },
+      "away": {
+        "id": 2,
+        "name": "União do Vale"
+      },
+      "minute": 37,
+      "status": "live",
+      "statusLabel": null,
+      "homeGoals": 2,
+      "awayGoals": 1,
+      "venue": "Arena da Serra",
+      "kickoff": "2026-12-02T20:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "round": "38",
+      "roundLabel": "Rodada 38",
+      "home": {
+        "id": 3,
+        "name": "Estrela do Norte"
+      },
+      "away": {
+        "id": 4,
+        "name": "Aurora Futebol Clube"
+      },
+      "minute": null,
+      "status": "scheduled",
+      "statusLabel": null,
+      "homeGoals": null,
+      "awayGoals": null,
+      "venue": "Estádio da Estrela",
+      "kickoff": "2026-12-02T23:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "round": "38",
+      "roundLabel": "Rodada 38",
+      "home": {
+        "id": 5,
+        "name": "Independente do Porto"
+      },
+      "away": {
+        "id": 6,
+        "name": "Guarani do Litoral"
+      },
+      "minute": null,
+      "status": "finished",
+      "statusLabel": null,
+      "homeGoals": 1,
+      "awayGoals": 1,
+      "venue": "Arena do Porto",
+      "kickoff": "2026-12-02T20:00:00.000Z"
+    },
+    {
+      "id": 4,
+      "round": "38",
+      "roundLabel": "Rodada 38",
+      "home": {
+        "id": 7,
+        "name": "Grêmio do Cerrado"
+      },
+      "away": {
+        "id": 8,
+        "name": "Esportivo da Ilha"
+      },
+      "minute": null,
+      "status": "scheduled",
+      "statusLabel": null,
+      "homeGoals": null,
+      "awayGoals": null,
+      "venue": "Arena do Cerrado",
+      "kickoff": "2026-12-02T23:00:00.000Z"
+    },
+    {
+      "id": 5,
+      "round": "37",
+      "roundLabel": "Rodada 37",
+      "home": {
+        "id": 4,
+        "name": "Aurora Futebol Clube"
+      },
+      "away": {
+        "id": 1,
+        "name": "Atlético da Serra"
+      },
+      "minute": null,
+      "status": "finished",
+      "statusLabel": null,
+      "homeGoals": 0,
+      "awayGoals": 1,
+      "venue": "Arena da Serra",
+      "kickoff": "2026-12-01T20:00:00.000Z"
+    },
+    {
+      "id": 6,
+      "round": "37",
+      "roundLabel": "Rodada 37",
+      "home": {
+        "id": 6,
+        "name": "Guarani do Litoral"
+      },
+      "away": {
+        "id": 7,
+        "name": "Grêmio do Cerrado"
+      },
+      "minute": null,
+      "status": "finished",
+      "statusLabel": null,
+      "homeGoals": 1,
+      "awayGoals": 3,
+      "venue": "Estádio da Estrela",
+      "kickoff": "2026-12-01T20:00:00.000Z"
+    },
+    {
+      "id": 7,
+      "round": "37",
+      "roundLabel": "Rodada 37",
+      "home": {
+        "id": 8,
+        "name": "Esportivo da Ilha"
+      },
+      "away": {
+        "id": 3,
+        "name": "Estrela do Norte"
+      },
+      "minute": null,
+      "status": "finished",
+      "statusLabel": null,
+      "homeGoals": 2,
+      "awayGoals": 1,
+      "venue": "Arena do Porto",
+      "kickoff": "2026-12-01T20:00:00.000Z"
+    },
+    {
+      "id": 8,
+      "round": "37",
+      "roundLabel": "Rodada 37",
+      "home": {
+        "id": 2,
+        "name": "União do Vale"
+      },
+      "away": {
+        "id": 5,
+        "name": "Independente do Porto"
+      },
+      "minute": null,
+      "status": "finished",
+      "statusLabel": null,
+      "homeGoals": 3,
+      "awayGoals": 0,
+      "venue": "Arena do Cerrado",
+      "kickoff": "2026-12-01T20:00:00.000Z"
+    }
+  ],
+  "standings": [
+    {
+      "rank": 1,
+      "points": 70,
+      "played": 37,
+      "wins": 20,
+      "goalDiff": 26,
+      "team": {
+        "id": 1,
+        "name": "Atlético da Serra"
+      }
+    },
+    {
+      "rank": 2,
+      "points": 66,
+      "played": 37,
+      "wins": 19,
+      "goalDiff": 20,
+      "team": {
+        "id": 2,
+        "name": "União do Vale"
+      }
+    },
+    {
+      "rank": 3,
+      "points": 62,
+      "played": 37,
+      "wins": 18,
+      "goalDiff": 14,
+      "team": {
+        "id": 3,
+        "name": "Estrela do Norte"
+      }
+    },
+    {
+      "rank": 4,
+      "points": 58,
+      "played": 37,
+      "wins": 17,
+      "goalDiff": 8,
+      "team": {
+        "id": 4,
+        "name": "Aurora Futebol Clube"
+      }
+    },
+    {
+      "rank": 5,
+      "points": 54,
+      "played": 37,
+      "wins": 16,
+      "goalDiff": 2,
+      "team": {
+        "id": 5,
+        "name": "Independente do Porto"
+      }
+    },
+    {
+      "rank": 6,
+      "points": 50,
+      "played": 37,
+      "wins": 15,
+      "goalDiff": -4,
+      "team": {
+        "id": 6,
+        "name": "Guarani do Litoral"
+      }
+    },
+    {
+      "rank": 7,
+      "points": 46,
+      "played": 37,
+      "wins": 14,
+      "goalDiff": -10,
+      "team": {
+        "id": 7,
+        "name": "Grêmio do Cerrado"
+      }
+    },
+    {
+      "rank": 8,
+      "points": 42,
+      "played": 37,
+      "wins": 13,
+      "goalDiff": -16,
+      "team": {
+        "id": 8,
+        "name": "Esportivo da Ilha"
+      }
+    }
+  ]
+}
