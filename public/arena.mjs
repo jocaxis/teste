@@ -24,7 +24,12 @@ function mountRotation(track,cards,direction){
  const slots=cards.map(card=>{
   const slot=node('div',null,'rotation-slot');
   slot.dataset.key=card.href;
-  const button=node('button','⌖','pin-game');button.type='button';
+  const button=node('button',null,'pin-game');button.type='button';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [key,value] of Object.entries({viewBox:'0 0 24 24',width:'14',height:'14',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
+  const pin=document.createElementNS(svg.namespaceURI,'path');
+  pin.setAttribute('d','M12 17v5m-5-5h10a1 1 0 0 0 .7-1.7L16 13V6l1-1V3H7v2l1 1v7l-1.7 2.3A1 1 0 0 0 7 17Z');
+  svg.append(pin);button.append(svg);
   const label=card.querySelectorAll('.score-team');
   const teams=[...label].map(team=>team.textContent.trim()).join(' × ');
   function showPin(){
@@ -65,7 +70,7 @@ const root=document.documentElement;
 root.dataset.theme=localStorage.getItem('arena-theme')||'dark';
 root.classList.toggle('compact',localStorage.getItem('arena-compact')==='1');
 const header=document.querySelector('header');
-header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#eventos">Eventos</a><a href="/simulador">Simulador</a><a href="/#cenarios">Cenários</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
+header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/simulador">Simulador</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
 const accent=$('accent');
 const popup=$('accent-options');
 const themes={emerald:['Esmeralda','#35d997'],blue:['Azul','#5dc7ff'],gold:['Âmbar','#ffc45e']};

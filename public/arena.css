@@ -35,7 +35,7 @@ html[data-theme=light] #standings .form-E{background:#e2e5ea;color:#3b424d}
 html[data-theme=light] #standings .form-D{background:#ffe1e5;color:#941b35}
 .rotation-slot{position:relative;min-width:0}.ticker .rotation-slot{flex:1 0 130px}.rotation-slot>.tick,.rotation-slot>.event-card{display:block;height:100%}
 .rotation-slot>.event-card{display:grid;margin:0;min-height:7.6rem;align-content:start}
-.vertical-rotation{display:grid;gap:.48rem;max-height:29rem;overflow:auto;padding:.25rem .22rem}
+.vertical-rotation{display:grid;gap:.48rem;max-height:none;overflow:visible;padding:.25rem .22rem}
 .ticker .rotation-slot>.tick,.vertical-rotation .event-card{padding-top:.4rem;padding-right:1.15rem}
 .pin-game{position:absolute;top:.1rem;right:.1rem;border:1px solid var(--line);border-radius:.32rem;background:var(--bg);color:var(--ink);min-height:1.65rem;min-width:1.65rem;padding:0;font-size:.9rem;opacity:0;transition:opacity .2s}
 .rotation-slot:hover .pin-game,.pin-game:focus-visible,.pin-game[aria-pressed=true]{opacity:1}
@@ -50,3 +50,7 @@ html[data-theme=light] #standings .form-D{background:#ffe1e5;color:#941b35}
 .match-timeline li::before{content:'';position:absolute;width:1px;left:4.76rem;top:1.9rem;bottom:-.4rem;background:var(--line)}
 .match-timeline li:last-child::before{display:none}.timeline-symbol{display:grid;place-items:center;height:1.65rem;width:1.65rem;border:1px solid var(--line);border-radius:50%;background:var(--bg);position:relative}.timeline-yellow{color:#e2a91c}.timeline-red{color:#ef5864}.timeline-sub{color:#4aa8ee}.timeline-copy{display:grid;gap:.2rem}.timeline-copy span{color:var(--muted);font-size:.85rem}
 
+.rotation-slot > button.pin-game{display:grid;place-items:center;top:.28rem;right:.28rem;inset-inline-start:auto;width:1.55rem;height:1.55rem;min-width:0;min-height:0;max-width:1.55rem;margin:0;padding:0;z-index:1;transform:none;box-shadow:none}
+.rotation-slot > button.pin-game:hover,.rotation-slot > button.pin-game:active{transform:none;box-shadow:none}
+.rotation-slot .pin-game svg{display:block;pointer-events:none}
+.rotation-slot > .tick,.rotation-slot > .event-card{padding-right:2rem}
