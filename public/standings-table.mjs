@@ -1,4 +1,4 @@
-import {clubDisplayName,crest,formOf,relegated} from './competition.mjs';
+import {clubDisplayName,crest,relegated} from './competition.mjs';
 
 const labels=[
  ['Pos.','Posição'],['Clube','Clube'],['Pts','Pontos'],['J','Jogos'],['V','Vitórias'],
@@ -17,7 +17,7 @@ export function clubLabel(team){
  const icon=crest(name)??(Number.isInteger(team.id)&&team.id>=20?'https://media.api-sports.io/football/teams/'+team.id+'.png':null);
  if(icon){
   const img=item('img');
-  img.alt='';img.width=22;img.height=22;img.loading='lazy';
+  img.alt='';img.width=22;img.height=22;img.loading='lazy';img.decoding='async';
   img.addEventListener('error',()=>img.remove(),{once:true});
   img.src=icon;view.append(img);
  }
@@ -31,7 +31,9 @@ export function withRoundScores(matches,scores){
   return values?[{...game,status:'finished',homeGoals:values[0],awayGoals:values[1]}]:[];
  });
 }
+const cachedCards=new WeakMap();
 function cardStats(matches){
+ if(cachedCards.has(matches))return cachedCards.get(matches);
  const totals=new Map();
  for(const game of matches){
   if(game.status!=='finished')continue;
@@ -45,21 +47,34 @@ function cardStats(matches){
    totals.set(id,sum);
   }
  }
+ cachedCards.set(matches,totals);
  return totals;
 }
-function stats(row,matches,projected){
+const recentByMatches=new WeakMap();
+function matchIndex(matches){
+ if(recentByMatches.has(matches))return recentByMatches.get(matches);
+ const index=new Map();
+ for(const game of matches){
+  if(game.status!=='finished'||!Number.isInteger(game.homeGoals)||!Number.isInteger(game.awayGoals))continue;
+  for(const [team,scored,conceded] of [[game.home,game.homeGoals,game.awayGoals],[game.away,game.awayGoals,game.homeGoals]]){
+   let value=index.get(team.id);
+   if(!value){value={played:0,draws:0,losses:0,gf:0,ga:0,recent:[]};index.set(team.id,value)}
+   value.played++;value.draws+=Number(scored===conceded);value.losses+=Number(scored<conceded);
+   value.gf+=scored;value.ga+=conceded;
+   value.recent.push({date:Date.parse(game.kickoff),result:scored>conceded?'V':scored<conceded?'D':'E'});
+  }
+ }
+ for(const value of index.values())value.form=value.recent.sort((a,b)=>b.date-a.date).slice(0,5).reverse().map(m=>m.result);
+ recentByMatches.set(matches,index);
+ return index;
+}
+function stats(row,record,projected){
  if(projected){
   const draws=row.pts-3*row.wins;
   return [draws,row.games-row.wins-draws,row.gf,row.gf-row.gd,row.gd];
  }
- const valid=matches.filter(game=>game.status==='finished'&&[game.home.id,game.away.id].includes(row.team.id)&&Number.isInteger(game.homeGoals)&&Number.isInteger(game.awayGoals));
- if(valid.length!==row.played)return [null,null,null,null,row.goalDiff];
- const [draws,losses,gf,ga]=valid.reduce(([draw,loss,goals,against],game)=>{
-  const home=game.home.id===row.team.id;
-  const a=home?game.homeGoals:game.awayGoals,b=home?game.awayGoals:game.homeGoals;
-  return [draw+Number(a===b),loss+Number(a<b),goals+a,against+b];
- },[0,0,0,0]);
- return [draws,losses,gf,ga,row.goalDiff];
+ if((record?.played??0)!==row.played)return [null,null,null,null,row.goalDiff];
+ return [record?.draws??0,record?.losses??0,record?.gf??0,record?.ga??0,row.goalDiff];
 }
 export function standingsTable(snapshot,rows,{projection=null}={}){
  const table=item('table',null,'standings-shared');
@@ -70,7 +85,7 @@ export function standingsTable(snapshot,rows,{projection=null}={}){
  }
  const body=table.createTBody();
  const cards=cardStats(snapshot.matches);
- const matches=projection??snapshot.matches;
+ const clubs=matchIndex(projection??snapshot.matches);
  const down=projection?new Set():relegated(snapshot);
  for(const row of [...rows].sort((a,b)=>a.rank-b.rank)){
   const tr=body.insertRow();
@@ -78,10 +93,10 @@ export function standingsTable(snapshot,rows,{projection=null}={}){
   const pos=projection&&row.lastRank!==row.rank?row.rank+'–'+row.lastRank:row.rank;
   const club=item('th');club.scope='row';club.append(clubLabel(row.team));
   if(down.has(row.team.id))club.append(item('small','Matematicamente rebaixado','relegated'));
-  const cells=[...stats(row,matches,!!projection),...(cards.get(row.team.id)??[])];
+  const cells=[...stats(row,clubs.get(row.team.id),!!projection),...(cards.get(row.team.id)??[])];
   while(cells.length<7)cells.push(null);
   const form=item('td'),badges=item('div',null,'form-five');
-  for(const result of formOf(row.team.id,matches)){
+  for(const result of (clubs.get(row.team.id)?.form??[])){
    const chip=item('abbr',result,'form-'+result);chip.title={V:'Vitória',E:'Empate',D:'Derrota'}[result];
    chip.setAttribute('aria-label',chip.title);badges.append(chip);
   }

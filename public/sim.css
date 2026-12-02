@@ -1,1 +1,25 @@
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.fixture{display:grid;grid-template-columns:minmax(0,1fr) 3.4rem auto 3.4rem minmax(0,1fr);gap:.4rem;align-items:center;margin:.5rem 0;background:var(--panel);border:1px solid var(--line);border-radius:.6rem;padding:.8rem .5rem}.fixture span:first-child{text-align:right}.fixture input{width:100%;font:inherit;text-align:center;padding:.5rem 0;background:var(--bg);border:1px solid var(--line);border-radius:.35rem;color:var(--ink)}.drop{color:var(--amber)}main{padding-bottom:2rem}
+#sim{grid-template-columns:minmax(0, .37fr) minmax(0, .63fr);gap:1rem;align-items:start}
+#sim .sim-panel{min-width:0;padding:1rem;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+#sim .sim-panel,#sim .fixture{transition:border-color .18s,box-shadow .22s}
+#sim .sim-panel:hover,#sim .sim-panel:focus-within,#sim .fixture:hover,#sim .fixture:focus-within{border-color:var(--lime);box-shadow:0 0 0 2px color-mix(in srgb,var(--lime) 17%,transparent)}
+#sim .fixture{padding:.55rem .38rem;gap:.3rem}
+#sim .fixture .club-cell{min-width:0;line-height:1.25;font-size:.84rem;overflow-wrap:anywhere;gap:.3rem;align-items:center}
+#sim .fixture .club-cell:first-child{flex-direction:row-reverse;text-align:right}
+#sim .club-cell img{flex:none;object-fit:contain}
+#sim .score-stepper{grid-template-columns:1.35rem 1.45rem 1.35rem}
+#sim .sim-standings .table-wrap{overflow:auto;overscroll-behavior-inline:contain}
+#sim .sim-standings th,#sim .sim-standings td{white-space:nowrap;padding-inline:.42rem}
+#sim .sim-standings tbody tr:first-child{background:color-mix(in srgb,var(--lime) 12%,var(--panel))}
+#sim .sim-standings .drop td:first-child{box-shadow:inset 3px 0 var(--danger)}
+#sim .form-V{background:#073d2a;color:#acf1d3}
+#sim .form-E{background:#363c45;color:#f0f2f6}
+#sim .form-D{background:#681f2c;color:#ffdbe0}
+html[data-theme=light] #sim .form-V{background:#d4f3e4;color:#0b653f}
+html[data-theme=light] #sim .form-E{background:#e2e5ea;color:#3b424d}
+html[data-theme=light] #sim .form-D{background:#ffe1e5;color:#941b35}
+#sim .sim-legend{font-size:.82rem}
+@media(max-width:1060px){#sim{display:grid;grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){#sim .sim-panel{padding:.55rem}#sim .fixture{gap:.18rem}#sim .fixture .club-cell{font-size:.73rem}#sim .fixture .club-cell img{width:17px;height:17px}#sim .score-stepper{grid-template-columns:1.2rem 1.3rem 1.2rem}}
+@media(prefers-reduced-motion:reduce){#sim .sim-panel,#sim .fixture{transition:none}}
+

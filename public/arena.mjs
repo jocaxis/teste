@@ -45,6 +45,8 @@ function mountRotation(track,cards,direction){
 function rotate(state,direction){
  const host=state.track;
  if(!host?.isConnected||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const rect=host.getBoundingClientRect();
+ if(rect.bottom<=0||rect.top>=window.innerHeight)return;
  const current=[...host.children];
  const fixed=slot=>state.pins.has(slot.dataset.key)||slot.contains(document.activeElement)||slot.matches(':hover');
  const movable=current.filter(slot=>!fixed(slot));
@@ -70,7 +72,14 @@ const root=document.documentElement;
 root.dataset.theme=localStorage.getItem('arena-theme')||'dark';
 root.classList.toggle('compact',localStorage.getItem('arena-compact')==='1');
 const header=document.querySelector('header');
-header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/simulador">Simulador</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
+header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><span class="arena-wordmark">Arquibancada<b> Digital</b></span></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/simulador">Simulador</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
+// Load Inter after the initial paint; system fonts are available immediately.
+const loadFont=()=>{
+ const style=document.createElement('link');style.rel='stylesheet';
+ style.href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';
+ document.head.append(style);
+};
+requestAnimationFrame(()=>requestAnimationFrame(loadFont));
 const accent=$('accent');
 const popup=$('accent-options');
 const themes={emerald:['Esmeralda','#35d997'],blue:['Azul','#5dc7ff'],gold:['Âmbar','#ffc45e']};
@@ -108,8 +117,6 @@ popup.onkeydown=e=>{
  if(next!=null){e.preventDefault();options[next].focus()}
 };
 document.addEventListener('click',e=>{if(!accent.parentElement.contains(e.target))menu(false,false)});
-const brand=header.querySelector('.wordmark img');
-brand.addEventListener('error',()=>{if(!brand.src.endsWith('/logo-reserva.png'))brand.src='/logo-reserva.png'});
 function controls(){
  const light=root.dataset.theme==='light';
  iconButton($('theme'),light?'☾':'☀',light?'Tema escuro':'Tema claro');
@@ -122,10 +129,15 @@ $('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'
 $('density').onclick=()=>{root.classList.toggle('compact');localStorage.setItem('arena-compact',root.classList.contains('compact')?'1':'0');controls()};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}catch{iconButton($('full'),'⛶','Tela cheia indisponível')}};
 document.addEventListener('fullscreenchange',controls);
-async function presence(){if(document.hidden)return;try{let token=localStorage.getItem('arena-session');if(!token){token=crypto.randomUUID();localStorage.setItem('arena-session',token)}const r=await fetch('/presence',{method:'POST',headers:{'X-Session':token}});if(r.ok)$('online').textContent='● '+(await r.json()).online+' online'}catch{}}
-presence();setInterval(presence,60000);
-let previous=new Map();
+let lastPresence=0;
+async function presence(){if(document.hidden||Date.now()-lastPresence<10000)return;lastPresence=Date.now();try{let token=localStorage.getItem('arena-session');if(!token){token=crypto.randomUUID();localStorage.setItem('arena-session',token)}const r=await fetch('/presence',{method:'POST',headers:{'X-Session':token}});if(r.ok)$('online').textContent='● '+(await r.json()).online+' online'}catch{}}
+setTimeout(presence,250);setInterval(presence,120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)presence()});
+let previous=new Map(),stripSignature;
 export function strip(games,scenario){
+ const signature=JSON.stringify(games.map(g=>[g.id,g.status,g.home.name,g.away.name,scenario?scenario.get(g.id):[g.homeGoals,g.awayGoals],!!scenario]));
+ if(signature===stripSignature)return;
+ stripSignature=signature;
  const initial=!previous.size;
  const cards=games.map((g,index)=>{
  const card=node('a',null,'tick'+(initial?' ticker-enter tick-delay-'+(index%5):''));card.href='/?jogo='+g.id;
@@ -204,13 +216,22 @@ function teamName(team){
  if(crestUrl){
   const img=node('img');img.alt='';img.width=20;img.height=20;
   img.addEventListener('error',()=>img.replaceWith(node('span',team.name.slice(0,2).toUpperCase(),'crest-fallback')),{once:true});
-  img.src=crestUrl;line.append(img);
+  img.loading='lazy';img.decoding='async';img.src=crestUrl;line.append(img);
  }
  line.append(node('span',team.name));return line;
 }
+let rankingRequest;
+let rankingUntil=0;
+function podiumRequest(){
+ if(!rankingRequest||Date.now()>=rankingUntil){
+  rankingUntil=Date.now()+60_000;
+  rankingRequest=fetch('/api/palpites');
+ }
+ return rankingRequest.then(response=>response.clone());
+}
 async function loadPodium(list){
  try{
-  const response=await fetch('/api/palpites');
+  const response=await podiumRequest();
   if(!response.ok)throw Error();
   const {ranking}=await response.json();
   if(!ranking.length){list.append(node('li','Nenhum palpite publicado ainda.'));return}

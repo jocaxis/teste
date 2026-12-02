@@ -1,4 +1,3 @@
-import {normalizeClubNames} from './competition.mjs';
 import { relegated } from './competition.mjs';
 
 const byId=id=>document.getElementById(id);
@@ -12,19 +11,6 @@ const style=make('link');
 style.rel='stylesheet';
 style.href='/ajustes-arena.css';
 document.head.append(style);
-
-function wordmark(){
- const link=document.querySelector('.wordmark,.site-header .brand');
- if(!link||link.querySelector('.arena-wordmark'))return;
- const text=make('span','Arquibancada','arena-wordmark');
- text.append(make('b',' Digital'));
- link.replaceChildren(text);
- link.setAttribute('aria-label','Arquibancada Digital, página inicial');
-}
-wordmark();
-// The header may still be mounting when loaded as an import of arena.mjs.
-queueMicrotask(wordmark);
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wordmark,{once:true});
 
 const left=byId('rail-left'),right=byId('rail-right');
 function arrange(){
@@ -65,6 +51,8 @@ export function competitionStatus(snapshot,row){
  return null;
 }
 
+let updateStandingsSnapshot;
+export function setStandingsSnapshot(snapshot){updateStandingsSnapshot?.(snapshot)}
 const standings=byId('standings');
 if(standings){
  const popup=make('div',null,'team-popup');
@@ -132,16 +120,5 @@ if(standings){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active){close();last=null}});
  window.addEventListener('resize',close);
  window.addEventListener('scroll',close,{capture:true,passive:true});
- const observer=new MutationObserver(()=>{close();enhance();loadSnapshot()});
- observer.observe(standings,{childList:true});
- let pending=false;
- async function loadSnapshot(){
-  if(pending)return;
-  pending=true;
-  try{
-   const response=await fetch('/snapshot.json');
-   if(response.ok){snapshot=normalizeClubNames(await response.json());down=relegated(snapshot);enhance();}
-  }catch{}finally{pending=false;}
- }
- enhance();loadSnapshot();
+ updateStandingsSnapshot=data=>{snapshot=data;down=relegated(data);close();enhance()};
 }
