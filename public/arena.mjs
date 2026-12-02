@@ -173,3 +173,4 @@ export function scoreStepper(input){
  return group;
 }
 
+import './ajustes-arena.mjs';
