@@ -1,31 +1,73 @@
-import {roundGames,matchEvents,eventKeys} from './competition.mjs';
+import {roundGames,matchEvents,eventKeys,relegated,crest} from './competition.mjs';
 const $=id=>document.getElementById(id);
 function node(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 const root=document.documentElement;
 root.dataset.theme=localStorage.getItem('arena-theme')||'dark';
 root.classList.toggle('compact',localStorage.getItem('arena-compact')==='1');
 const header=document.querySelector('header');
-header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><select id="accent" aria-label="Cor de destaque"><option value="emerald">Esmeralda</option><option value="blue">Azul</option><option value="gold">Âmbar</option></select><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#eventos">Eventos</a><a href="/simulador">Simulador</a><a href="/#resumo">Estatísticas</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
-const accent=document.getElementById('accent');
-accent.value=localStorage.getItem('arena-accent')||'emerald';
-root.dataset.accent=accent.value;
-accent.onchange=()=>{root.dataset.accent=accent.value;localStorage.setItem('arena-accent',accent.value)};
-function controls(){ $('theme').textContent=root.dataset.theme==='light'?'Tema escuro':'Tema claro';$('density').setAttribute('aria-pressed',String(root.classList.contains('compact')))}
+header.innerHTML='<div class="wrap mast"><a class="wordmark" href="/"><img src="/logo.png" alt="Arquibancada Digital"></a><div class="tools"><span id="online">Online · —</span><div class="accent-picker"><button id="accent" type="button" aria-haspopup="menu" aria-controls="accent-options" aria-expanded="false"></button><div class="accent-options" id="accent-options" role="menu" aria-label="Cor de destaque" hidden></div></div><button id="theme"></button><button id="density">Compacto</button><button id="full">Tela cheia</button></div></div><div class="wrap"><nav class="sections"><a href="/#classificacao">Classificação</a><a href="/#eventos">Eventos</a><a href="/simulador">Simulador</a><a href="/#resumo">Estatísticas</a><a href="/palpites">Palpites</a></nav><div class="ticker" id="ticker" aria-label="Placares da rodada"></div></div>';
+const accent=$('accent');
+const popup=$('accent-options');
+const themes={emerald:['Esmeralda','#35d997'],blue:['Azul','#5dc7ff'],gold:['Âmbar','#ffc45e']};
+function iconButton(button,icon,label){
+ button.replaceChildren(node('span',icon,'tool-symbol'),node('span',label,'tool-text'));
+ button.firstChild.setAttribute('aria-hidden','true');
+ button.setAttribute('aria-label',label);button.title=label;
+}
+function setAccent(key){
+ root.dataset.accent=key;
+ iconButton(accent,'◈',themes[key][0]);
+ accent.setAttribute('aria-label','Cor de destaque: '+themes[key][0]);
+ for(const item of popup.children)item.setAttribute('aria-checked',String(item.dataset.value===key));
+}
+function menu(open,focus){
+ popup.hidden=!open;accent.setAttribute('aria-expanded',String(open));
+ if(open&&focus)(popup.querySelector('[aria-checked="true"]')??popup.firstElementChild).focus();
+ if(!open&&focus)accent.focus();
+}
+for(const [key,[label]] of Object.entries(themes)){
+ const option=node('button',label,'accent-option');option.type='button';option.dataset.value=key;
+ option.setAttribute('role','menuitemradio');
+ option.onclick=()=>{setAccent(key);localStorage.setItem('arena-accent',key);menu(false,true)};
+ popup.append(option);
+}
+const savedAccent=localStorage.getItem('arena-accent');
+setAccent(Object.hasOwn(themes,savedAccent)?savedAccent:'emerald');
+accent.onclick=()=>menu(popup.hidden,true);
+accent.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();menu(true,true)}};
+popup.onkeydown=e=>{
+ if(e.key==='Escape'){menu(false,true);return}
+ if(e.key==='Tab'){menu(false,true);return}
+ const options=[...popup.children],index=options.indexOf(document.activeElement);
+ const next={ArrowDown:(index+1)%options.length,ArrowUp:(index+options.length-1)%options.length,Home:0,End:options.length-1}[e.key];
+ if(next!=null){e.preventDefault();options[next].focus()}
+};
+document.addEventListener('click',e=>{if(!accent.parentElement.contains(e.target))menu(false,false)});
+const brand=header.querySelector('.wordmark img');
+brand.addEventListener('error',()=>{if(!brand.src.endsWith('/logo-reserva.png'))brand.src='/logo-reserva.png'});
+function controls(){
+ const light=root.dataset.theme==='light';
+ iconButton($('theme'),light?'☾':'☀',light?'Tema escuro':'Tema claro');
+ iconButton($('density'),'≡','Modo compacto');
+ $('density').setAttribute('aria-pressed',String(root.classList.contains('compact')));
+ iconButton($('full'),document.fullscreenElement?'⊡':'⛶',document.fullscreenElement?'Sair da tela cheia':'Tela cheia');
+}
 controls();
 $('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';localStorage.setItem('arena-theme',root.dataset.theme);controls()};
 $('density').onclick=()=>{root.classList.toggle('compact');localStorage.setItem('arena-compact',root.classList.contains('compact')?'1':'0');controls()};
-$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}catch{$('full').textContent='Indisponível'}};
-document.addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia');
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen()}catch{iconButton($('full'),'⛶','Tela cheia indisponível')}};
+document.addEventListener('fullscreenchange',controls);
 async function presence(){if(document.hidden)return;try{let token=localStorage.getItem('arena-session');if(!token){token=crypto.randomUUID();localStorage.setItem('arena-session',token)}const r=await fetch('/presence',{method:'POST',headers:{'X-Session':token}});if(r.ok)$('online').textContent='● '+(await r.json()).online+' online'}catch{}}
 presence();setInterval(presence,60000);
 let previous=new Map();
 export function strip(games,scenario){
- const cards=games.map(g=>{
- const card=node('a',null,'tick');card.href='/?jogo='+g.id;
+ const initial=!previous.size;
+ const cards=games.map((g,index)=>{
+ const card=node('a',null,'tick'+(initial?' ticker-enter tick-delay-'+(index%5):''));card.href='/?jogo='+g.id;
  const score=scenario?scenario.get(g.id):[g.homeGoals,g.awayGoals];
  const label=scenario?'SIMULAÇÃO':({live:'EM JOGO',finished:'ENCERRADO',scheduled:'A INICIAR'})[g.status]||'PARTIDA';
  card.append(node('small',label));
- for(const [i,t] of [g.home,g.away].entries()){const line=node('div');line.append(node('span',t.name),node('b',score?.[i]??'–'));card.append(line)}
+ for(const [i,t] of [g.home,g.away].entries()){const line=node('div');line.append(teamName(t),node('b',score?.[i]??'–'));card.append(line)}
  const old=previous.get(g.id);
  if(old&&score&&score.some((v,i)=>v!=null&&old[i]!=null&&v>old[i]))card.classList.add('goal');
  previous.set(g.id,score?.slice());return card});
@@ -40,15 +82,22 @@ export function overview(data){
  const left=$('rail-left'),right=$('rail-right');left.replaceChildren();right.replaceChildren();
  const rows=[...data.standings].sort((a,b)=>a.rank-b.rank);
  const ended=data.source!=='demo'&&data.matches.length===380&&data.matches.every(g=>g.status==='finished');
- const risk=panel(left,ended?'Rebaixados':'Zona de queda');
- for(const r of rows.filter(r=>r.rank>=17)){const line=node('p',null,'metric');line.append(node('span',r.team.name),node('b',r.points+' pts'));risk.append(line)}
- const title=panel(left,ended?'Campeão':'Disputa pelo título');if(ended)risk.append(node('small','Z4 confirmado · rodada encerrada'));if(rows[0])title.append(node('strong',rows[0].team.name,'winner'),node('p',rows[0].points+' pontos · 1º lugar'));
+ const risk=panel(left,'Rebaixados');
+ const down=relegated(data);
+ for(const r of rows.filter(r=>r.rank>=17)){const line=node('p',null,'metric');line.append(node('span',r.team.name),node('b',down.has(r.team.id)?'Confirmado':r.points+' pts'));risk.append(line)}
+ if(!ended)risk.append(node('small','Z4 atual · Confirmado quando a queda é matemática.'));
+ const mail=document.querySelector('meta[name="partnership-email"]')?.content?.trim()??'';
+ const ad=node('a','Anuncie aqui','outline-link');
+ ad.href='mailto:'+mail+'?subject='+encodeURIComponent('Parceria | Arquibancada Digital');
+ risk.append(ad);
+ const podium=panel(left,'Pódio dos palpites','palpites');
+ const rank=node('ol',null,'mini-podium');podium.append(rank);
+ const link=node('a','Ir para os palpites','outline-link');link.href='/palpites';podium.append(link);
+ loadPodium(rank);
+
  const summary=panel(left,'Resumo da rodada','resumo');
  for(const [name,val] of [['Gols marcados',games.reduce((n,g)=>n+(g.homeGoals??0)+(g.awayGoals??0),0)],['Partidas encerradas',games.filter(g=>g.status==='finished').length]])summary.append(node('p',name),node('strong',val,'winner'));
  renderEventCards(right,games,data.season);
- const pred=panel(right,'Palpites da rodada','palpites');pred.append(node('p','Simule os resultados e dispute o pódio.'));
- const link=node('a','Preencher placares e ver pódio','back');link.href='/palpites';pred.append(link);
- const ad=panel(right,'Publicidade');ad.classList.add('ad');ad.append(node('p','Espaço para patrocinadores'));
  if($('round-label'))$('round-label').textContent='Rodada '+round+' / '+(data.season??'Demonstração');
 }
 export function positions(container){return new Map([...container.querySelectorAll('tbody tr')].map(tr=>[tr.cells[1]?.textContent,tr.getBoundingClientRect().top]))}
@@ -72,12 +121,55 @@ function renderEventCards(parent,games,season){
   seenGames.set(g.id,{keys,score});
   const a=node('a',null,'event-card');a.href='/?jogo='+g.id;
   const scoreText=(score[0]??'–')+' × '+(score[1]??'–');
-  a.append(node('small',g.status==='live'&&$('feed')?.dataset.stale==='true'?'Atualização pendente':g.statusLabel??({finished:'Encerrado',live:'Em jogo',scheduled:'A iniciar'})[g.status]??'Partida'),node('b',g.home.name+' × '+g.away.name),node('strong',scoreText));
+  a.append(node('small',g.status==='live'&&$('feed')?.dataset.stale==='true'?'Atualização pendente':g.statusLabel??({finished:'Encerrado',live:'Em jogo',scheduled:'A iniciar'})[g.status]??'Partida'),teamName(g.home),teamName(g.away),node('strong',scoreText));
   const recent=entries.slice().sort((x,y)=>(y.event.time?.elapsed??-1)-(x.event.time?.elapsed??-1)||(y.event.time?.extra??0)-(x.event.time?.extra??0))[0]?.event;
   if(recent){const minute=recent.time?.elapsed;const extra=recent.time?.extra; a.append(node('span',[minute!=null?minute+(extra?'+'+extra:'')+'′':'',eventName(recent),recent.player?.name].filter(Boolean).join(' · ')))}
   if(notice){a.classList.add('event-new');a.append(node('small','Novo · '+notice,'event-notice'));alerts.push(g.home.name+' × '+g.away.name+' · '+notice)}
   panelNode.append(a);
  }
  const live=$('event-announcement');if(live)live.textContent=alerts.join('. ');
+}
+
+
+function teamName(team){
+ const line=node('span',null,'score-team');
+ const local=crest(team.name);
+ const crestUrl=local??(Number.isInteger(team.id)&&team.id>=20?'https://media.api-sports.io/football/teams/'+team.id+'.png':null);
+ if(crestUrl){
+  const img=node('img');img.alt='';img.width=20;img.height=20;
+  img.addEventListener('error',()=>img.replaceWith(node('span',team.name.slice(0,2).toUpperCase(),'crest-fallback')),{once:true});
+  img.src=crestUrl;line.append(img);
+ }
+ line.append(node('span',team.name));return line;
+}
+async function loadPodium(list){
+ try{
+  const response=await fetch('/api/palpites');
+  if(!response.ok)throw Error();
+  const {ranking}=await response.json();
+  if(!ranking.length){list.append(node('li','Nenhum palpite publicado ainda.'));return}
+  let position=0;
+  for(const [i,item] of ranking.slice(0,3).entries()){
+   if(i===0||item.points!==ranking[i-1].points||item.exact!==ranking[i-1].exact)position=i+1;
+   const row=node('li');row.append(node('span',position+'º','podium-place'),node('span',item.name),node('b',item.points+' pts'));list.append(row);
+  }
+ }catch{list.append(node('li','Ranking temporariamente indisponível.'))}
+}
+export function scoreStepper(input){
+ const group=node('div',null,'score-stepper');
+ for(const [delta,label] of [[-1,'Diminuir'],[1,'Aumentar']]){
+  const button=node('button',delta<0?'−':'+');
+  button.type='button';button.setAttribute('aria-label',label+' — '+input.getAttribute('aria-label'));
+  button.onclick=()=>{
+   if(input.disabled)return;
+   const current=input.valueAsNumber;
+   const next=Math.min(Number(input.max),Math.max(Number(input.min),Number.isFinite(current)?current+delta:0));
+   if(String(next)===input.value)return;
+   input.value=String(next);input.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  group.append(button);
+  if(delta<0)group.append(input);
+ }
+ return group;
 }
 

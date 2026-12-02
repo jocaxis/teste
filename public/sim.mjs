@@ -1,3 +1,4 @@
+import {scoreStepper} from './arena.mjs';
 import {strip,positions,slide} from './arena.mjs';
 import {makeChances} from './chances.mjs';
 import { classify } from './ranking.mjs';
@@ -50,7 +51,7 @@ try {
     for(const [team,goals] of [[g.home,g.homeGoals],[g.away,g.awayGoals]]){
       const name=document.createElement('span');name.textContent=team.name;
       const input=document.createElement('input');input.type='number';input.min='0';input.max='99';input.step='1';input.value=goals;input.setAttribute('aria-label','Gols de '+team.name);input.addEventListener('input',update);pair.push(input);
-      if(pair.length===1) row.append(name,input,'×');else row.append(input,name);
+      if(pair.length===1) row.append(name,scoreStepper(input),'×');else row.append(scoreStepper(input),name);
     }
     inputs.set(g.id,pair);el('matches').append(row);
   }

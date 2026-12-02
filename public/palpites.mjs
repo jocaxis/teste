@@ -1,3 +1,4 @@
+import {scoreStepper} from './arena.mjs';
 import {strip,positions,slide} from './arena.mjs';
 import {evaluate} from './predict-core.mjs';
 const $=id=>document.getElementById(id);
@@ -30,7 +31,7 @@ try{
  const pair=draft.picks[g.id]??[null,null];
  [g.home,g.away].forEach((team,i)=>{const input=tag('input');input.type='number';input.min='0';input.max='99';input.step='1';input.value=pair[i]??'';input.setAttribute('aria-label','Gols de '+team.name);
  input.oninput=()=>{pair[i]=input.validity.valid&&Number.isInteger(input.valueAsNumber)?input.valueAsNumber:null;draft.picks[g.id]=pair;persist();update();$('message').textContent='Rascunho salvo neste dispositivo.'};
- if(!i)row.append(tag('span',team.name),input,'×');else row.append(input,tag('span',team.name))});$('fixtures').append(row)}
+ if(!i)row.append(tag('span',team.name),scoreStepper(input),'×');else row.append(scoreStepper(input),tag('span',team.name))});$('fixtures').append(row)}
  update();
  async function ranking(){const res=await fetch('/api/palpites');if(!res.ok)throw Error();showRanking((await res.json()).ranking)}
  $('publish').onclick=async()=>{if(!draft.name.trim()){ $('nickname').focus();$('message').textContent='Informe seu nome para publicar.';return}
