@@ -1,17 +1,34 @@
+import {publishLive,serveLive} from './live-2026.mjs';
 import {evaluate} from './public/predict-core.mjs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const valid=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/i.test(id);
-export default {async fetch(req,env){
+const countCache=new WeakMap();
+async function countOnline(db,now){
+ let state=countCache.get(db);
+ if(!state){state={until:0,cleanup:0,result:null,pending:null};countCache.set(db,state)}
+ if(state.result&&now<state.until)return state.result;
+ if(!state.pending)state.pending=(async()=>{
+  const count=db.prepare('SELECT COUNT(*) AS online FROM presence WHERE seen >= ?').bind(now-180000);
+  if(now>=state.cleanup){
+   const [,result]=await db.batch([db.prepare('DELETE FROM presence WHERE seen < ?').bind(now-180000),count]);
+   state.cleanup=now+60000;state.result=result.results[0];
+  }else state.result=await count.first();
+  state.until=Date.now()+15000;
+  return state.result;
+ })().finally(()=>{state.pending=null});
+ return state.pending;
+}
+export default {
+ async scheduled(controller,env){await publishLive(env,controller.scheduledTime)},
+ async fetch(req,env,ctx){
  const url=new URL(req.url),path=url.pathname;
+ if(path==='/snapshot.json'||path==='/snapshot-2026.json')return serveLive(req,env,ctx);
  try{
  if(path==='/presence'){
  const id=req.headers.get('X-Session');if(req.method!=='POST'||!valid(id))return json({},400);
  const now=Date.now();
- const batch=await env.DB.batch([
- env.DB.prepare('DELETE FROM presence WHERE seen < ?').bind(now-180000),
- env.DB.prepare('INSERT INTO presence VALUES (?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen').bind(id,now),
- env.DB.prepare('SELECT COUNT(*) AS online FROM presence')]);
- return json(batch[2].results[0]);
+ await env.DB.prepare('INSERT INTO presence VALUES (?,?) ON CONFLICT(id) DO UPDATE SET seen=excluded.seen').bind(id,now).run();
+ return json(await countOnline(env.DB,now));
  }
  if(path!=='/api/palpites')return env.ASSETS.fetch(req);
  if(req.method==='POST'){

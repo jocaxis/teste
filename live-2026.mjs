@@ -71,7 +71,7 @@ export async function publishLive(env,now){
 export async function serveLive(request,env,ctx){
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
  const loc=new URL(request.url);
- const historic=loc.searchParams.get('season')==='2024';
+ const historic=loc.pathname==='/snapshot.json'&&loc.searchParams.get('season')==='2024';
  loc.pathname=historic?'/snapshot.json':'/snapshot-2026.json';
  loc.search='';
  if(historic)return env.ASSETS.fetch(new Request(loc,request));
@@ -81,8 +81,13 @@ export async function serveLive(request,env,ctx){
  if(stored)return request.method==='HEAD'?new Response(null,stored):stored;
  let row;
  try{row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first()}catch{}
- if(!row)return env.ASSETS.fetch(new Request(loc,request));
- const response=new Response(row.payload,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=15'}});
+ if(!row){
+  const seed=await env.ASSETS.fetch(new Request(loc,request));
+  const response=new Response(seed.body,seed);
+  response.headers.set('X-Arquibancada-Source','seed-2026');
+  return response;
+ }
+ const response=new Response(row.payload,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=15','X-Arquibancada-Source':'d1-live'}});
  if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));
  return request.method==='HEAD'?new Response(null,response):response;
 }

@@ -200,7 +200,7 @@ function renderDetail() {
 
 async function readSnapshot(path) {
   const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
-  if (response.status === 404 && path === '/snapshot.json') return null;
+  if (response.status === 404 && path === '/snapshot-2026.json') return null;
   if (!response.ok) throw new Error('Não foi possível carregar o retrato esportivo.');
   const value = await response.json();
   if (!Array.isArray(value.matches) || !Array.isArray(value.standings)) throw new Error('Formato de dados inesperado.');
@@ -212,7 +212,8 @@ async function refresh() {
   updating = true;
   const feed = get('feed');
   try {
-    const incoming = await readSnapshot('/snapshot.json');
+    const incoming = await readSnapshot('/snapshot-2026.json');
+    if (incoming && incoming.season !== 2026) throw new Error('Resposta da temporada incorreta.');
     if (incoming?.source !== 'api-football' && snapshot?.source === 'api-football') {
       throw new Error('A fonte deixou de responder.');
     }
