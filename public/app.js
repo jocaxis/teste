@@ -205,12 +205,17 @@ async function readSnapshot(path) {
   return normalizeClubNames(value);
 }
 
-async function refresh() {
-  if (updating || (snapshot && document.hidden)) return;
+async function refresh(received) {
+  if (updating) {
+    if(received)setTimeout(()=>refresh(received),200);
+    return;
+  }
+  if(!received && snapshot && document.hidden)return;
   updating = true;
   const feed = get('feed');
   try {
-    const data = await readSnapshot('/snapshot-2026.json');
+    const data = received??await readSnapshot('/snapshot-2026.json');
+    if(snapshot&&Date.parse(data.generatedAt)<Date.parse(snapshot.generatedAt))return;
     if(data.season!==2026||data.source!=='api-football')throw new Error('Dados oficiais de 2026 indisponíveis.');
     const age = Date.now() - Date.parse(data.generatedAt);
     if(data.matches.some(m=>m.status==='live')&&age>=75_000)retryRefresh();
@@ -250,6 +255,34 @@ function retryRefresh(){
  if(retryTimer||Date.now()-lastRetry<50000)return;
  retryTimer=setTimeout(()=>{retryTimer=null;lastRetry=Date.now();refresh()},10_000);
 }
+const refreshButton=element('button','Atualizar placares','update-live');
+refreshButton.type='button';
+const refreshStatus=element('span',undefined,'muted');
+refreshStatus.setAttribute('role','status');
+const refreshControls=element('div',undefined,'section-head');
+refreshControls.append(refreshButton,refreshStatus);
+get('feed').after(refreshControls);
+refreshButton.addEventListener('click',async()=>{
+  refreshButton.disabled=true;
+  refreshStatus.textContent='Buscando os dez placares…';
+  try {
+    const response=await fetch('/api/atualizar-placares',{method:'POST',signal:AbortSignal.timeout(30000)});
+    let data;
+    try{data=await response.json()}catch{throw Error('O Worker ainda não publicou a rota de atualização.');}
+    if(!response.ok){
+      if(response.status===429)setTimeout(()=>refresh(),6000);
+      throw Error(data.error??'Não foi possível atualizar os placares.');
+    }
+    if(data.season!==2026||data.matches?.filter(match=>String(match.round)==='38').length!==10)throw Error('A API devolveu uma rodada incompleta.');
+    await refresh(data);
+    refreshStatus.textContent='Dez placares atualizados.';
+  } catch (error) {
+    refreshStatus.textContent=error.message;
+  } finally {
+    refreshButton.disabled=false;
+  }
+});
+
 await refresh();
 setInterval(refresh, 60_000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
