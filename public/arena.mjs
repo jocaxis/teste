@@ -176,24 +176,8 @@ export function overview(data){
  const down=relegated(data);
  for(const r of rows.filter(r=>r.rank>=17)){const line=node('p',null,'metric');line.append(node('span',r.team.name),node('b',down.has(r.team.id)?'Confirmado':r.points+' pts'));risk.append(line)}
  if(!ended)risk.append(node('small','Z4 atual · Confirmado quando a queda é matemática.'));
- const mail=document.querySelector('meta[name="partnership-email"]')?.content?.trim()??'';
  const ad=node('a','Anuncie aqui','outline-link');
- const subject='Proposta de parceria | Arquibancada Digital';
- const body=[
-  'Olá, equipe da Arquibancada Digital!',
-  '',
-  'Tenho interesse em anunciar no site e gostaria de conversar sobre uma parceria.',
-  '',
-  'Nome:',
-  'Marca ou empresa:',
-  'Objetivo da campanha:',
-  'Período desejado:',
-  '',
-  'Podem me enviar as opções de anúncio, os formatos e os valores?',
-  '',
-  'Obrigado!',
- ].join('\r\n');
- ad.href='mailto:'+mail+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+ ad.href='/anunciar';
  risk.append(ad);
  const podium=panel(left,'Pódio dos palpites','palpites');
  const rank=node('ol',null,'mini-podium');podium.append(rank);

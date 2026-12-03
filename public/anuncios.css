@@ -1,0 +1,14 @@
+.ad-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem;align-items:start;margin:1rem 0 2rem}
+.ad-layout label,#login label{display:grid;gap:.3rem;margin-bottom:.8rem;font-size:.9rem}
+.ad-layout input,#login input{width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:.45rem;padding:.55rem}
+#login{max-width:24rem}
+.admin-title{font-size:2rem;margin:1.4rem 0 1rem}
+.ad-tabs,.ad-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.ad-tabs button[aria-pressed=true]{border-color:var(--lime)}
+.ad-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:1rem;margin:1rem 0 2rem}
+.ad-list article{display:grid;gap:.5rem;align-content:start;overflow-wrap:anywhere}
+.ad-list p{margin:0}
+.ad-link{text-decoration:underline;font-size:.85rem}
+.ad-actions button{flex:1;width:auto}
+.ad-actions .accept{border-color:var(--lime)}
+.ad-actions .reject{border-color:#e5736b}

@@ -1,3 +1,4 @@
+import {serveAds} from './anuncios.mjs';
 import {publishLive,serveLive} from './live-2026.mjs';
 import {evaluate} from './public/predict-core.mjs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -23,6 +24,7 @@ export default {
  async fetch(req,env,ctx){
  const url=new URL(req.url),path=url.pathname;
  if(path==='/snapshot.json'||path==='/snapshot-2026.json')return serveLive(req,env,ctx);
+ if(path==='/api/anuncios'||path.startsWith('/api/anuncios/')||path==='/api/admin/anuncios')return serveAds(req,env);
  try{
  if(path==='/presence'){
  const id=req.headers.get('X-Session');if(req.method!=='POST'||!valid(id))return json({},400);

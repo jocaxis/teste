@@ -10,6 +10,9 @@
     "run_worker_first": [
       "/presence",
       "/api/palpites",
+      "/api/anuncios",
+      "/api/anuncios/*",
+      "/api/admin/anuncios",
       "/snapshot.json",
       "/snapshot-2026.json"
     ]

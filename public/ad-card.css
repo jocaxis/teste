@@ -1,0 +1,6 @@
+.ad-card{display:grid;gap:.45rem;justify-items:center;text-align:center;overflow-wrap:anywhere}
+.ad-card img{max-width:100%;max-height:15rem;object-fit:contain;border-radius:.45rem}
+.ad-card small{color:var(--muted);font-size:.72rem}
+.advertising-box{display:grid;gap:.5rem}
+.advertising-box>.ad-card{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:.75rem}
+.advertising-box>.advertising-slot.small{min-height:0;padding:.6rem}

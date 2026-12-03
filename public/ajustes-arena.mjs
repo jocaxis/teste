@@ -1,4 +1,5 @@
 import { relegated } from './competition.mjs';
+import { adCard } from './ad-card.mjs';
 
 const byId=id=>document.getElementById(id);
 function make(tag,text,cls){
@@ -11,19 +12,43 @@ const style=make('link');
 style.rel='stylesheet';
 style.href='/ajustes-arena.css';
 document.head.append(style);
+const adStyle=make('link');
+adStyle.rel='stylesheet';
+adStyle.href='/ad-card.css';
+document.head.append(adStyle);
+
+let approved=null;
+const turn=Math.random();
+const adBox=make('div',null,'advertising-box');
+function renderAd(){
+ const link=make('a',null,'arena-panel advertising-slot');
+ link.href='/anunciar';
+ link.append(make('span','Publicidade'),make('small','Anuncie aqui'));
+ if(!approved){adBox.replaceChildren(link);return}
+ link.classList.add('small');link.replaceChildren(make('small','Anuncie aqui'));
+ adBox.replaceChildren(adCard(approved,'/api/anuncios/'+approved.id+'/imagem'),link);
+}
+async function loadAd(){
+ try{
+  const response=await fetch('/api/anuncios');
+  if(!response.ok)return;
+  const {ads}=await response.json();
+  approved=ads[Math.floor(turn*ads.length)]??null;
+  renderAd();
+ }catch{}
+}
 
 const left=byId('rail-left'),right=byId('rail-right');
 function arrange(){
  const podium=byId('palpites'), events=byId('eventos');
  if(!podium||!events||!left||!right)return;
- const oldAd=[...left.querySelectorAll('a'),...right.querySelectorAll('a')].find(a=>a.href.startsWith('mailto:'));
- const ad=make('a',null,'arena-panel advertising-slot');
- ad.href=oldAd?.getAttribute('href')??'mailto:?subject=Parceria%20%7C%20Arquibancada%20Digital';
- ad.append(make('span','Publicidade'),make('small','Anuncie aqui'));
  left.replaceChildren(events);
- right.replaceChildren(podium,ad);
+ right.replaceChildren(podium,adBox);
 }
 if(left&&right){
+ renderAd();
+ loadAd();
+ setInterval(()=>{if(!document.hidden)loadAd()},60_000);
  const observer=new MutationObserver(()=>{
   observer.disconnect();
   arrange();
