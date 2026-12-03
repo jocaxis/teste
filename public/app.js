@@ -1,5 +1,6 @@
 import {setStandingsSnapshot} from './ajustes-arena.mjs';
-import {standingsTable} from './standings-table.mjs';
+import {standingsTable,withRoundScores} from './standings-table.mjs';
+import {classify} from './ranking.mjs';
 import {normalizeClubNames} from './competition.mjs';
 import {crest,matchEvents} from './competition.mjs';
 import { overview,positions,slide } from './arena.mjs';
@@ -8,6 +9,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: '
 const statusText = { live: 'Em jogo', scheduled: 'A iniciar', finished: 'Encerrado', other: 'Alterado' };
 const matchId = new URLSearchParams(location.search).get('jogo');
 let snapshot;
+let displayedStandings;
 let audio;
 function unlockStandingsSound(){
   const Audio = window.AudioContext ?? window.webkitAudioContext;
@@ -61,14 +63,50 @@ function formatStatus(match) {
   return match.status === 'live' && match.minute !== null ? label + ' · ' + match.minute + '′' : label;
 }
 
-function renderStandings(rows) {
-  const container = get('standings');
-  if (!rows.length) {
-    container.replaceChildren(element('p','Classificação indisponível.','empty'));
-    return;
+function liveStandings(data){
+  const round=data.matches.filter(match=>String(match.round)==='38');
+  const history=data.matches.filter(match=>String(match.round)!=='38');
+  const finished=game=>game.status==='finished'&&Number.isInteger(game.homeGoals)&&Number.isInteger(game.awayGoals);
+  if(round.length!==10||history.length!==370||!history.every(finished)||data.standings.length!==20)return null;
+  const officialFinal=round.every(finished)&&data.standings.every(row=>row.played===38);
+  if(officialFinal)return null;
+  const scores=new Map();
+  for(const game of round){
+    if(game.status==='live'){
+      scores.set(game.id,[game.homeGoals??0,game.awayGoals??0]);
+    }else if(finished(game))scores.set(game.id,[game.homeGoals,game.awayGoals]);
   }
-  const {table,note}=standingsTable(snapshot,rows);
-  container.replaceChildren(table,note);
+  if(!scores.size)return null;
+  const projectable={...data,matches:[...history,...round.map(game=>({...game,round:'38'}))]};
+  return {rows:classify(projectable,scores),games:withRoundScores(projectable.matches,scores)};
+}
+
+function renderStandings(data) {
+  const container=get('standings');
+  const projected=liveStandings(data);
+  const rows=projected?.rows??data.standings;
+  if(!rows.length){
+    container.replaceChildren(element('p','Classificação indisponível.','empty'));
+    return data;
+  }
+  const {table,note}=standingsTable(data,rows,{projection:projected?.games??null});
+  const view=projected?{...data,standings:rows.map(row=>({...row,points:row.pts,played:row.games}))}:data;
+  const heading=get('standings-title');
+  if(heading)heading.textContent=projected?'Classificação ao vivo':'Classificação';
+  if(projected){
+    const active=new Set(data.matches.filter(match=>match.status==='live').flatMap(match=>[match.home.id,match.away.id]));
+    for(const [index,row] of table.tBodies[0].rows.entries()){
+      if(!active.has(rows[index].team.id))continue;
+      const dot=element('span',undefined,'live-club-dot');
+      dot.title='Ao vivo';
+      dot.setAttribute('role','img');
+      dot.setAttribute('aria-label','Clube em partida ao vivo');
+      row.querySelector('.club-cell')?.append(dot);
+    }
+    const qualifier=element('p','Tabela provisória calculada com os placares da rodada 38. Empates que dependem de critérios não disponíveis aparecem como intervalos.');
+    container.replaceChildren(table,note,qualifier);
+  }else container.replaceChildren(table,note);
+  return view;
 }
 
 const labels = {
@@ -224,17 +262,17 @@ async function refresh(received) {
     const message = 'Temporada ' + data.season + ' · Placares consultados em ' + date.format(new Date(data.generatedAt)) + (data.standingsUpdatedAt ? ' · Tabela oficial em ' + date.format(new Date(data.standingsUpdatedAt)) : '') + (stale === 'true' && data.matches.some((match) => match.status === 'live') ? ' · Atualização pendente' : '');
     feed.dataset.stale = stale;
     if (feed.textContent !== message) feed.textContent = message;
-    const previous = snapshot;
     snapshot = data;
     if (!changed) return;
     get('match-detail').hidden = !matchId;
     get('dashboard').hidden = !!matchId;
     overview(data);
     const before=positions(get("standings"));
-    renderStandings(data.standings);
-    setStandingsSnapshot(data);
+    const currentView=renderStandings(data);
+    setStandingsSnapshot(currentView);
     slide(get("standings"),before);
-    notifyPositionChanges(previous,data);
+    notifyPositionChanges(displayedStandings,currentView);
+    displayedStandings=currentView;
     if (matchId) renderDetail();
   } catch {
     if (snapshot?.source === 'api-football' && feed.dataset.stale !== 'true') {
