@@ -102,24 +102,33 @@ export async function serveLive(request,env,ctx){
  if(season!==null&&season!=='2026')return new Response(null,{status:404});
  loc.pathname='/snapshot-2026.json';
  loc.search='';
- const cacheKey=new Request(new URL('/.live-snapshot-2026-minute',loc));
+ const cacheKey=new Request(new URL('/.live-snapshot-2026-refresh',loc));
  const cache=globalThis.caches?.default;
  const stored=await cache?.match(cacheKey).catch(()=>null);
  if(stored)return request.method==='HEAD'?new Response(null,stored):stored;
  let row;
  try{row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first()}catch{}
- if(!row){
-  const seed=await env.ASSETS.fetch(new Request(loc,request));
-  if(seed.ok&&ctx&&request.method==='GET')ctx.waitUntil(seed.clone().json().then(base=>publishLive(env,Date.now(),base)).catch(e=>console.warn('Coleta em segundo plano:',e.message)));
-  const response=new Response(seed.body,seed);
-  response.headers.set('X-Arquibancada-Source','seed-2026');
-  return response;
+ let base=null;
+ try{if(row)base=JSON.parse(row.payload)}catch{}
+ if(base?.season!==2026)base=null;
+ let source='d1-live';
+ const now=Date.now();
+ if(!base||now-Date.parse(base.generatedAt)>75000){
+  const seed=await env.ASSETS.fetch(new Request(loc,{method:'GET'}));
+  if(seed.ok){
+   try{
+    const candidate=await seed.json();
+    if(candidate.season===2026&&(!base||Date.parse(candidate.generatedAt)>Date.parse(base.generatedAt))){
+     base=candidate;source='seed-2026';
+    }
+   }catch{}
+  }
  }
- if(ctx&&request.method==='GET'){
-  const base=JSON.parse(row.payload);
-  if(due(base,Date.now()))ctx.waitUntil(publishLive(env,Date.now(),base).catch(e=>console.warn('Coleta em segundo plano:',e.message)));
+ if(!base)return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});
+ if(ctx&&request.method==='GET'&&due(base,now)){
+  ctx.waitUntil(publishLive(env,now,base).catch(e=>console.warn('Coleta em segundo plano:',e.message)));
  }
- const response=new Response(row.payload,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=5','X-Arquibancada-Source':'d1-live'}});
+ const response=new Response(JSON.stringify(base),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=5','X-Arquibancada-Source':source}});
  if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));
  return request.method==='HEAD'?new Response(null,response):response;
 }
