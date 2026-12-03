@@ -28,13 +28,24 @@ function updateGame(old,item){
  return {...old,kickoff:f.date,status,statusLabel,minute:f.status.elapsed??null,
   homeGoals:item.goals.home??null,awayGoals:item.goals.away??null,details};
 }
+function collectionWindow(round,now){
+ return round.some(g=>{
+  const kickoff=Date.parse(g.kickoff);
+  return g.status==='live'||(now>=kickoff-30*minute&&now<=kickoff+240*minute);
+ });
+}
+function due(base,now){
+ const round=base.matches.filter(g=>String(g.round)==='38');
+ const lastKick=Math.max(...round.map(g=>Date.parse(g.kickoff)));
+ if(round.every(g=>g.status==='finished')&&base.standings.every(r=>r.played===38)&&now>lastKick+240*minute)return false;
+ const interval=collectionWindow(round,now)?minute:15*minute;
+ return now-Date.parse(base.generatedAt)>=interval;
+}
 export async function collectLive(base,key,now,fetcher=fetch){
  const round=base.matches.filter(game=>String(game.round)==='38');
  if(base.season!==2026||round.length!==10)throw Error('A rodada 38 de 2026 deve conter dez jogos.');
- const lastKick=Math.max(...round.map(g=>Date.parse(g.kickoff)));
- if(round.every(g=>g.status==='finished')&&base.standings.every(r=>r.played===38)&&now>lastKick+240*minute)return null;
- const active=round.some(g=>g.status==='live'||(g.status!=='finished'&&now>=Date.parse(g.kickoff)-30*minute&&now<=Date.parse(g.kickoff)+240*minute));
- if(!active&&now-Date.parse(base.generatedAt)<15*minute)return null;
+ if(!due(base,now))return null;
+ const active=collectionWindow(round,now);
  const items=await api(key,'fixtures',{ids:round.map(g=>g.id).join('-')},fetcher);
  const found=new Map(items.map(item=>[item.fixture?.id,item]));
  if(round.some(g=>!found.has(g.id)))throw Error('Resposta de placares incompleta.');
@@ -43,7 +54,7 @@ export async function collectLive(base,key,now,fetcher=fetch){
  const finishedNow=matches.some((m,i)=>m.status==='finished'&&base.matches[i].status!=='finished');
  let standings=base.standings;
  let standingsUpdatedAt=base.standingsUpdatedAt??base.generatedAt;
- if(finishedNow||now-Date.parse(standingsUpdatedAt)>=5*minute){
+ if(finishedNow||now-Date.parse(standingsUpdatedAt)>=(active?minute:5*minute)){
   try{
    const [table]=await api(key,'standings',{league:'71',season:'2026'},fetcher);
    const group=table?.league?.standings?.[0];
@@ -58,13 +69,28 @@ export async function collectLive(base,key,now,fetcher=fetch){
  return {...base,matches,standings,standingsUpdatedAt,generatedAt:new Date(now).toISOString()};
 }
 
-export async function publishLive(env,now){
+const prepared=new WeakSet();
+async function claimRefresh(db,now){
+ if(!prepared.has(db)){
+  await db.prepare('CREATE TABLE IF NOT EXISTS live_refresh_lease (season INTEGER PRIMARY KEY, claimed_at INTEGER NOT NULL)').run();
+  prepared.add(db);
+ }
+ const claim=await db.prepare('INSERT INTO live_refresh_lease (season, claimed_at) VALUES (2026, ?) ON CONFLICT(season) DO UPDATE SET claimed_at=excluded.claimed_at WHERE live_refresh_lease.claimed_at <= excluded.claimed_at - 60000 RETURNING season').bind(now).first();
+ return Boolean(claim);
+}
+export async function publishLive(env,now,base,fetcher=fetch){
  if(!env.API_FOOTBALL_KEY)return;
- const row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first();
- const response=row?null:await env.ASSETS.fetch(new Request('https://assets.invalid/snapshot-2026.json'));
- if(response&&!response.ok)throw Error('Arquivo inicial de 2026 indisponível.');
- const seed=row?JSON.parse(row.payload):await response.json();
- const next=await collectLive(seed,env.API_FOOTBALL_KEY,now);
+ if(!base){
+  const row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first();
+  if(row)base=JSON.parse(row.payload);
+  else{
+   const seed=await env.ASSETS.fetch(new Request('https://assets.invalid/snapshot-2026.json'));
+   if(!seed.ok)throw Error('Arquivo inicial de 2026 indisponível.');
+   base=await seed.json();
+  }
+ }
+ if(!due(base,now)||!await claimRefresh(env.DB,now))return;
+ const next=await collectLive(base,env.API_FOOTBALL_KEY,now,fetcher);
  if(next)await env.DB.prepare('INSERT INTO live_snapshots (season, updated_at, payload) VALUES (2026, ?, ?) ON CONFLICT(season) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload WHERE excluded.updated_at>live_snapshots.updated_at').bind(now,JSON.stringify(next)).run();
 }
 
@@ -75,7 +101,7 @@ export async function serveLive(request,env,ctx){
  if(season!==null&&season!=='2026')return new Response(null,{status:404});
  loc.pathname='/snapshot-2026.json';
  loc.search='';
- const cacheKey=new Request(new URL('/.live-snapshot-2026',loc));
+ const cacheKey=new Request(new URL('/.live-snapshot-2026-minute',loc));
  const cache=globalThis.caches?.default;
  const stored=await cache?.match(cacheKey).catch(()=>null);
  if(stored)return request.method==='HEAD'?new Response(null,stored):stored;
@@ -83,11 +109,16 @@ export async function serveLive(request,env,ctx){
  try{row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first()}catch{}
  if(!row){
   const seed=await env.ASSETS.fetch(new Request(loc,request));
+  if(seed.ok&&ctx&&request.method==='GET')ctx.waitUntil(seed.clone().json().then(base=>publishLive(env,Date.now(),base)).catch(e=>console.warn('Coleta em segundo plano:',e.message)));
   const response=new Response(seed.body,seed);
   response.headers.set('X-Arquibancada-Source','seed-2026');
   return response;
  }
- const response=new Response(row.payload,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=15','X-Arquibancada-Source':'d1-live'}});
+ if(ctx&&request.method==='GET'){
+  const base=JSON.parse(row.payload);
+  if(due(base,Date.now()))ctx.waitUntil(publishLive(env,Date.now(),base).catch(e=>console.warn('Coleta em segundo plano:',e.message)));
+ }
+ const response=new Response(row.payload,{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=5','X-Arquibancada-Source':'d1-live'}});
  if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));
  return request.method==='HEAD'?new Response(null,response):response;
 }

@@ -198,7 +198,7 @@ function renderDetail() {
 }
 
 async function readSnapshot(path) {
-  const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
+  const response = await fetch(path, { cache:'no-store', signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error('Não foi possível carregar o retrato esportivo.');
   const value = await response.json();
   if (!Array.isArray(value.matches) || !Array.isArray(value.standings)) throw new Error('Formato de dados inesperado.');
@@ -213,6 +213,7 @@ async function refresh() {
     const data = await readSnapshot('/snapshot-2026.json');
     if(data.season!==2026||data.source!=='api-football')throw new Error('Dados oficiais de 2026 indisponíveis.');
     const age = Date.now() - Date.parse(data.generatedAt);
+    if(data.matches.some(m=>m.status==='live')&&age>=75_000)retryRefresh();
     const stale = String(age > 15 * 60_000);
     const changed = snapshot?.generatedAt !== data.generatedAt || snapshot?.source !== data.source || feed.dataset.stale !== stale;
     const message = 'Temporada ' + data.season + ' · Placares consultados em ' + date.format(new Date(data.generatedAt)) + (data.standingsUpdatedAt ? ' · Tabela oficial em ' + date.format(new Date(data.standingsUpdatedAt)) : '') + (stale === 'true' && data.matches.some((match) => match.status === 'live') ? ' · Atualização pendente' : '');
@@ -244,6 +245,11 @@ async function refresh() {
   }
 }
 
+let retryTimer,lastRetry=0;
+function retryRefresh(){
+ if(retryTimer||Date.now()-lastRetry<50000)return;
+ retryTimer=setTimeout(()=>{retryTimer=null;lastRetry=Date.now();refresh()},10_000);
+}
 await refresh();
 setInterval(refresh, 60_000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
