@@ -262,17 +262,31 @@ refreshStatus.setAttribute('role','status');
 const refreshControls=element('div',undefined,'section-head');
 refreshControls.append(refreshButton,refreshStatus);
 get('feed').after(refreshControls);
+let statusReset;
 refreshButton.addEventListener('click',async()=>{
+  clearTimeout(statusReset);
   refreshButton.disabled=true;
   refreshStatus.textContent='Buscando os dez placares…';
+  const before=Date.parse(snapshot?.generatedAt??'')||0;
   try {
     const response=await fetch('/api/atualizar-placares',{method:'POST',signal:AbortSignal.timeout(30000)});
     let data;
     try{data=await response.json()}catch{throw Error('O Worker ainda não publicou a rota de atualização.');}
-    if(!response.ok){
-      if(response.status===429)setTimeout(()=>refresh(),6000);
-      throw Error(data.error??'Não foi possível atualizar os placares.');
+    if(response.status===429){
+      refreshStatus.textContent='Já existe uma coleta compartilhada. Conferindo os placares…';
+      for(let attempt=0;attempt<3;attempt++){
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,5000));
+        const current=await readSnapshot('/snapshot-2026.json');
+        const timestamp=Date.parse(current.generatedAt);
+        if(current.season===2026&&(timestamp>before||Date.now()-timestamp<60_000)){
+          await refresh(current);
+          refreshStatus.textContent=timestamp>before?'Placares atualizados pela coleta compartilhada.':'Os placares já foram consultados neste minuto.';
+          return;
+        }
+      }
+      throw Error('Ainda não chegaram novos placares. A atualização automática continua.');
     }
+    if(!response.ok)throw Error(data.error??'Não foi possível atualizar os placares.');
     if(data.season!==2026||data.matches?.filter(match=>String(match.round)==='38').length!==10)throw Error('A API devolveu uma rodada incompleta.');
     await refresh(data);
     refreshStatus.textContent='Dez placares atualizados.';
@@ -280,6 +294,7 @@ refreshButton.addEventListener('click',async()=>{
     refreshStatus.textContent=error.message;
   } finally {
     refreshButton.disabled=false;
+    statusReset=setTimeout(()=>{refreshStatus.textContent='';},8000);
   }
 });
 
