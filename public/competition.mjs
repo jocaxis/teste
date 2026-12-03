@@ -36,14 +36,10 @@ export function relegated(data){
  // A igualdade de pontos preserva a possibilidade de desempate.
  return new Set(rows.filter(r=>finished?r.rank>=17:rows.filter(o=>o.points>r.points+3*remaining.get(r.team.id)).length>=16).map(r=>r.team.id));
 }
-export function roundGames(matches){
- const order=g=>Date.parse(g.kickoff)||0;
- const active=matches.filter(g=>g.status==='live').sort((a,b)=>order(b)-order(a));
- const now=Date.now();
- const upcoming=matches.filter(g=>g.status==='scheduled'&&order(g)>=now-5*60_000&&order(g)<=now+24*3600_000).sort((a,b)=>order(a)-order(b));
- const latest=active[0]??upcoming[0]??matches.filter(g=>g.status==='finished').sort((a,b)=>order(b)-order(a))[0]??matches.slice().sort((a,b)=>order(a)-order(b))[0];
- if(!latest)return [];
- return matches.filter(g=>g.round===latest.round||g.status==='live').sort((a,b)=>Number(b.status==='live')-Number(a.status==='live')||order(a)-order(b));
+export function roundGames(matches,round){
+ return matches.filter(match=>String(match.round)===String(round)).sort((a,b)=>
+   Number(b.status==='live')-Number(a.status==='live')||Date.parse(a.kickoff)-Date.parse(b.kickoff)
+ );
 }
 export function matchEvents(g){return g.details?.events??g.events??[]}
 export function eventKeys(events){

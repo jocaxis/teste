@@ -167,8 +167,8 @@ export function strip(games,scenario){
 }
 function panel(parent,title,id){const p=node('section',null,'arena-panel');if(id)p.id=id;p.append(node('h2',title));parent.append(p);return p}
 export function overview(data){
- const games=roundGames(data.matches);
- const round=games.find(g=>g.status==='live')?.round??games[0]?.round??'—';
+ const round='38';
+ const games=roundGames(data.matches,round);
  strip(games);
  if(!$('rail-left'))return;
  const left=$('rail-left'),right=$('rail-right');left.replaceChildren();right.replaceChildren();
