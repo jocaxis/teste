@@ -41,10 +41,10 @@ function due(base,now){
  const interval=collectionWindow(round,now)?minute:15*minute;
  return now-Date.parse(base.generatedAt)>=interval;
 }
-export async function collectLive(base,key,now,fetcher=fetch){
+export async function collectLive(base,key,now,fetcher=fetch,force=false){
  const round=base.matches.filter(game=>String(game.round)==='38');
  if(base.season!==2026||round.length!==10)throw Error('A rodada 38 de 2026 deve conter dez jogos.');
- if(!due(base,now))return null;
+ if(!force&&!due(base,now))return null;
  const active=collectionWindow(round,now);
  const items=await api(key,'fixtures',{ids:round.map(g=>g.id).join('-')},fetcher);
  const found=new Map(items.map(item=>[item.fixture?.id,item]));
@@ -54,7 +54,7 @@ export async function collectLive(base,key,now,fetcher=fetch){
  const finishedNow=matches.some((m,i)=>m.status==='finished'&&base.matches[i].status!=='finished');
  let standings=base.standings;
  let standingsUpdatedAt=base.standingsUpdatedAt??base.generatedAt;
- if(finishedNow||now-Date.parse(standingsUpdatedAt)>=(active?minute:5*minute)){
+ if(force||finishedNow||now-Date.parse(standingsUpdatedAt)>=(active?minute:5*minute)){
   try{
    const [table]=await api(key,'standings',{league:'71',season:'2026'},fetcher);
    const group=table?.league?.standings?.[0];
@@ -78,7 +78,7 @@ async function claimRefresh(db,now){
  const claim=await db.prepare('INSERT INTO live_refresh_lease (season, claimed_at) VALUES (2026, ?) ON CONFLICT(season) DO UPDATE SET claimed_at=excluded.claimed_at WHERE live_refresh_lease.claimed_at <= excluded.claimed_at - 60000 RETURNING season').bind(now).first();
  return Boolean(claim);
 }
-export async function publishLive(env,now,base,fetcher=fetch){
+export async function publishLive(env,now,base,fetcher=fetch,force=false){
  if(!env.API_FOOTBALL_KEY)return;
  if(!base){
   const row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first();
@@ -89,9 +89,10 @@ export async function publishLive(env,now,base,fetcher=fetch){
    base=await seed.json();
   }
  }
- if(!due(base,now)||!await claimRefresh(env.DB,now))return;
- const next=await collectLive(base,env.API_FOOTBALL_KEY,now,fetcher);
+ if((!force&&!due(base,now))||!await claimRefresh(env.DB,now))return null;
+ const next=await collectLive(base,env.API_FOOTBALL_KEY,now,fetcher,force);
  if(next)await env.DB.prepare('INSERT INTO live_snapshots (season, updated_at, payload) VALUES (2026, ?, ?) ON CONFLICT(season) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload WHERE excluded.updated_at>live_snapshots.updated_at').bind(now,JSON.stringify(next)).run();
+ return next;
 }
 
 export async function serveLive(request,env,ctx){

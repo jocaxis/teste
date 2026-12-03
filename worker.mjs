@@ -25,6 +25,20 @@ export default {
  if(path==='/demo.json')return new Response(null,{status:404});
  if(path==='/snapshot.json'||path==='/snapshot-2026.json')return serveLive(req,env,ctx);
  try{
+ if(path==='/api/atualizar-placares'){
+  if(req.method!=='POST')return json({error:'Método indisponível.'},405);
+  if(!env.API_FOOTBALL_KEY)return json({error:'O segredo API_FOOTBALL_KEY não está configurado neste Worker.'},503);
+  if(!env.DB)return json({error:'O banco D1 não está vinculado como DB.'},503);
+  try{
+   const next=await publishLive(env,Date.now(),undefined,fetch,true);
+   if(!next)return json({error:'Coleta já iniciada neste minuto. Aguarde alguns segundos.'},429);
+   return json(next);
+  }catch(error){
+   console.warn('Falha na atualização da rodada 38:',error.message);
+   if(/no such table.*live_snapshots/i.test(error.message))return json({error:'Execute cloudflare-live.sql no banco D1 deste Worker.'},503);
+   return json({error:'A coleta falhou. Os últimos dados foram preservados. Confira o log do Worker.'},502);
+  }
+ }
  if(path==='/presence'){
  const id=req.headers.get('X-Session');if(req.method!=='POST'||!valid(id))return json({},400);
  const now=Date.now();

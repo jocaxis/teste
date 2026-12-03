@@ -10,6 +10,7 @@
     "run_worker_first": [
       "/presence",
       "/api/palpites",
+      "/api/atualizar-placares",
       "/snapshot.json",
       "/snapshot-2026.json",
       "/demo.json"
