@@ -14,7 +14,8 @@
       "/api/anuncios/*",
       "/api/admin/anuncios",
       "/snapshot.json",
-      "/snapshot-2026.json"
+      "/snapshot-2026.json",
+      "/demo.json"
     ]
   },
   "d1_databases": [

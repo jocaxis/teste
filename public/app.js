@@ -23,8 +23,7 @@ if (!matchId) {
 }
 function notifyPositionChanges(previous, data){
   if (matchId || document.hidden || audio?.state !== 'running' ||
-      previous?.season !== data.season || previous?.source !== data.source ||
-      data.source === 'demo') return;
+      previous?.season !== data.season || previous?.source !== data.source) return;
   const ranks = new Map(previous.standings.map(row => [row.team.id, row.rank]));
   if (!data.standings.some(row => ranks.has(row.team.id) && ranks.get(row.team.id) !== row.rank)) return;
   const tone = audio.createOscillator();
@@ -200,7 +199,6 @@ function renderDetail() {
 
 async function readSnapshot(path) {
   const response = await fetch(path, { signal: AbortSignal.timeout(8000) });
-  if (response.status === 404 && path === '/snapshot-2026.json') return null;
   if (!response.ok) throw new Error('Não foi possível carregar o retrato esportivo.');
   const value = await response.json();
   if (!Array.isArray(value.matches) || !Array.isArray(value.standings)) throw new Error('Formato de dados inesperado.');
@@ -212,20 +210,12 @@ async function refresh() {
   updating = true;
   const feed = get('feed');
   try {
-    const incoming = await readSnapshot('/snapshot-2026.json');
-    if (incoming && incoming.season !== 2026) throw new Error('Resposta da temporada incorreta.');
-    if (incoming?.source !== 'api-football' && snapshot?.source === 'api-football') {
-      throw new Error('A fonte deixou de responder.');
-    }
-    const data = incoming ?? snapshot ?? await readSnapshot('/demo.json');
-    const live = data.source === 'api-football';
+    const data = await readSnapshot('/snapshot-2026.json');
+    if(data.season!==2026||data.source!=='api-football')throw new Error('Dados oficiais de 2026 indisponíveis.');
     const age = Date.now() - Date.parse(data.generatedAt);
-    const stale = String(live && age > 15 * 60_000);
+    const stale = String(age > 15 * 60_000);
     const changed = snapshot?.generatedAt !== data.generatedAt || snapshot?.source !== data.source || feed.dataset.stale !== stale;
-    const message = live
-      ? 'API-Football · Temporada ' + data.season + ' · Placares consultados em ' + date.format(new Date(data.generatedAt)) + (data.standingsUpdatedAt ? ' · Tabela oficial em ' + date.format(new Date(data.standingsUpdatedAt)) : '') + (stale === 'true' && data.matches.some((match) => match.status === 'live') ? ' · Atualização pendente' : '')
-      : 'Modo demonstração · Clubes, partidas e placares fictícios';
-    feed.dataset.demo = String(!live);
+    const message = 'Temporada ' + data.season + ' · Placares consultados em ' + date.format(new Date(data.generatedAt)) + (data.standingsUpdatedAt ? ' · Tabela oficial em ' + date.format(new Date(data.standingsUpdatedAt)) : '') + (stale === 'true' && data.matches.some((match) => match.status === 'live') ? ' · Atualização pendente' : '');
     feed.dataset.stale = stale;
     if (feed.textContent !== message) feed.textContent = message;
     const previous = snapshot;

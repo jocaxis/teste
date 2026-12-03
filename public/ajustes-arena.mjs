@@ -64,11 +64,6 @@ if(left&&right){
 
 export function competitionStatus(snapshot,row){
  const rank=row.rank;
- if(snapshot.season===2024&&snapshot.matches.length===380&&snapshot.matches.every(g=>g.status==='finished')){
-  if(rank<=6)return {type:'libertadores',label:'Libertadores 2025 · fase de grupos'};
-  if(rank<=8)return {type:'libertadores',label:'Libertadores 2025 · fase preliminar'};
-  if(rank<=14)return {type:'sulamericana',label:'Sul-Americana 2025'};
- }
  if(snapshot.season===2026){
   if(rank<=5)return {type:'libertadores',label:(rank<=4?'Libertadores · fase de grupos':'Libertadores · fase preliminar')+' (faixa-base)'};
   if(rank<=11)return {type:'sulamericana',label:'Sul-Americana (faixa-base)'};
@@ -94,8 +89,8 @@ if(standings){
  legend.hidden=true;
  function enhance(){
   const teams=new Map((snapshot?.standings??[]).map(r=>[normalize(r.team.name),r]));
-  legend.hidden=!(snapshot?.season===2026 || snapshot?.season===2024&&snapshot.matches.length===380&&snapshot.matches.every(g=>g.status==='finished'));
-  note.textContent=snapshot?.season===2026?'Faixas-base. Títulos em outras competições podem ampliar as vagas.':'Vagas da temporada 2024 para as copas de 2025.';
+  legend.hidden=snapshot?.season!==2026;
+  note.textContent='Faixas-base. Títulos em outras competições podem ampliar as vagas.';
   for(const cell of standings.querySelectorAll('tbody tr > :nth-child(2)')){
    const previous=cell.querySelector('.relegated');
    const target=cell.querySelector('.club-cell')??cell;

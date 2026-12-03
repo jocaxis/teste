@@ -23,6 +23,7 @@ export default {
  async scheduled(controller,env){await publishLive(env,controller.scheduledTime)},
  async fetch(req,env,ctx){
  const url=new URL(req.url),path=url.pathname;
+ if(path==='/demo.json')return new Response(null,{status:404});
  if(path==='/snapshot.json'||path==='/snapshot-2026.json')return serveLive(req,env,ctx);
  if(path==='/api/anuncios'||path.startsWith('/api/anuncios/')||path==='/api/admin/anuncios')return serveAds(req,env);
  try{
@@ -33,6 +34,18 @@ export default {
  return json(await countOnline(env.DB,now));
  }
  if(path!=='/api/palpites')return env.ASSETS.fetch(req);
+ const season=url.searchParams.get('season');
+ if(season!==null&&season!=='2026')return json({error:'Somente a temporada 2026 está disponível.'},404);
+ let data;
+ async function seasonData(){
+  if(data)return data;
+  const urlPath='/snapshot-2026.json';
+  const response=await serveLive(new Request(new URL(urlPath,url)),env);
+  if(!response.ok)throw Error('Dados da temporada indisponíveis.');
+  data=await response.json();
+  if(data.season!==2026||data.matches.length!==380||data.standings.length!==20)throw Error('Temporada incompleta.');
+  return data;
+ }
  if(req.method==='POST'){
  const token=req.headers.get('X-Player');if(!valid(token)||req.headers.get('Content-Type')!=='application/json')return json({},400);
  if(Number(req.headers.get('Content-Length'))>4096)return json({},413);
@@ -40,14 +53,20 @@ export default {
  let p;try{p=JSON.parse(body)}catch{return json({},400)}
  const name=typeof p?.name==='string'?p.name.trim():'';
  if(!name||name.length>30||!p.picks||typeof p.picks!=='object'||Array.isArray(p.picks)||Object.keys(p.picks).length!==10)return json({},400);
- const snapshot=await env.ASSETS.fetch(new Request(new URL('/snapshot.json',url)));if(!snapshot.ok)return json({},503);
- const s=await snapshot.json();if(s.season!==2024)return json({},409);
- const result=evaluate(s,p.picks);if(!result.complete)return json({},400);
+ const s=await seasonData();
+ const result=evaluate(s,p.picks,{project:false});if(!result.complete)return json({},400);
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
  const id=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
- await env.DB.prepare('INSERT OR REPLACE INTO picks VALUES (?,?,?,?,?,?)').bind(id,name,JSON.stringify(p.picks),result.points,result.exact,result.drops).run();
+ await env.DB.prepare('INSERT OR REPLACE INTO picks VALUES (?,?,?,?,?,?)').bind('2026:'+id,name,JSON.stringify(p.picks),result.points,result.exact,result.drops).run();
  }else if(req.method!=='GET')return json({},405);
- const page=await env.DB.prepare('SELECT name, points, exact, drops FROM picks ORDER BY points DESC, exact DESC, name ASC LIMIT 100').all();
- return json({ranking:page.results});
+ const condition="id >= '2026:' AND id < '2026;'";
+ const page=await env.DB.prepare('SELECT name, picks FROM picks WHERE '+condition).all();
+ if(!page.results.length)return json({ranking:[]});
+ const s=await seasonData();
+ const ranking=page.results.map(row=>{
+  const {points,exact,drops}=evaluate(s,JSON.parse(row.picks),{project:false});
+  return {name:row.name,points,exact,drops};
+ }).sort((a,b)=>b.points-a.points||b.exact-a.exact||a.name.localeCompare(b.name,'pt-BR')).slice(0,100);
+ return json({ranking});
  }catch{return json({error:'Verifique a configuração do banco D1 do piloto.'},503)}
 }};

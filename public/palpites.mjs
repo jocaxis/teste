@@ -5,7 +5,7 @@ import {strip,positions,slide} from './arena.mjs';
 import {evaluate} from './predict-core.mjs';
 const $=id=>document.getElementById(id);
 const tag=(t,txt)=>{const n=document.createElement(t);n.textContent=txt??'';return n};
-const key='palpite-2024-r38';let draft;
+const key='palpite-2026-r38';let draft;
 try{draft=JSON.parse(localStorage.getItem(key))}catch{}
 draft??={name:'',picks:{}};draft.picks??={};
 function persist(){localStorage.setItem(key,JSON.stringify(draft))}
@@ -17,8 +17,8 @@ function showRanking(list){
  const card=tag(rank<=3?'article':'li');card.append(tag('strong',rank+'º · '+r.name),tag('p',r.points+' pts · '+r.exact+' placares exatos · '+r.drops+' rebaixados'));(rank<=3?$('podium'):$('others')).append(card)});
 }
 try{
- const response=await fetch('/snapshot.json?season=2024');const s=normalizeClubNames(await response.json());const games=s.matches.filter(g=>g.round==='38');
- if(s.season!==2024||games.length!==10)throw Error();
+ const response=await fetch('/snapshot-2026.json');const s=normalizeClubNames(await response.json());const games=s.matches.filter(g=>g.round==='38');
+ if(!response.ok||s.season!==2026||s.source!=='api-football'||games.length!==10||s.matches.length!==380||s.standings.length!==20)throw Error();
  $('nickname').value=draft.name;$('nickname').oninput=()=>{draft.name=$('nickname').value;persist()};
  function update(){
  const r=evaluate(s,draft.picks);
@@ -29,7 +29,7 @@ try{
  }));
  const {table,note}=standingsTable(s,r.rows,{projection:withRoundScores(s.matches,scores)});
  host.replaceChildren(table,note);slide(host,before);
- $('progress').textContent=r.count+'/10 jogos · '+r.points+' pontos no desafio';$('publish').disabled=!r.complete;
+ $('progress').textContent=r.count+'/10 jogos · '+r.points+' pontos apurados';$('publish').disabled=!r.complete;
  strip(games,new Map(games.map(g=>[g.id,draft.picks[g.id]??[null,null]])));
  }
  for(const g of games){const row=tag('div');row.className='fixture';
@@ -38,9 +38,9 @@ try{
  input.oninput=()=>{pair[i]=input.validity.valid&&Number.isInteger(input.valueAsNumber)?input.valueAsNumber:null;draft.picks[g.id]=pair;persist();update();$('message').textContent='Rascunho salvo neste dispositivo.'};
  if(!i)row.append(clubLabel(team),scoreStepper(input),'×');else row.append(scoreStepper(input),clubLabel(team))});$('fixtures').append(row)}
  update();
- async function ranking(){const res=await fetch('/api/palpites');if(!res.ok)throw Error();showRanking((await res.json()).ranking)}
+ async function ranking(){const res=await fetch('/api/palpites?season=2026');if(!res.ok)throw Error();showRanking((await res.json()).ranking)}
  $('publish').onclick=async()=>{if(!draft.name.trim()){ $('nickname').focus();$('message').textContent='Informe seu nome para publicar.';return}
  let token=localStorage.getItem('predict-token');if(!token){token=crypto.randomUUID();localStorage.setItem('predict-token',token)}
  try{const res=await fetch('/api/palpites',{method:'POST',headers:{'Content-Type':'application/json','X-Player':token},body:JSON.stringify(draft)});if(!res.ok)throw Error();showRanking((await res.json()).ranking);$('message').textContent='Palpite salvo no servidor.'}catch{$('message').textContent='Falha ao publicar. Seu rascunho continua salvo.'}};
  ranking().catch(()=>$('podium').textContent='Ranking indisponível.');
-}catch{$('message').textContent='Importe a temporada completa de 2024 para abrir o desafio.'}
+}catch{$('message').textContent='Importe a temporada completa de 2026 para abrir o desafio.'}
