@@ -19,11 +19,13 @@ function mountRotation(track,cards,direction){
  const state=rotations.get(direction)??{pins:new Set(),order:[]};
  state.track=track;rotations.set(direction,state);
  const previous=new Map(state.order.map((key,i)=>[key,i]));
- cards.sort((a,b)=>(previous.get(a.href)??Infinity)-(previous.get(b.href)??Infinity));
+ const priority=card=>direction==='vertical'?(state.pins.has(card.href)?2:card.dataset.live==='true'?1:0):0;
+ cards.sort((a,b)=>priority(b)-priority(a)||(previous.get(a.href)??Infinity)-(previous.get(b.href)??Infinity));
  state.order=cards.map(card=>card.href);
  const slots=cards.map(card=>{
   const slot=node('div',null,'rotation-slot');
   slot.dataset.key=card.href;
+  slot.dataset.live=card.dataset.live??'false';
   const button=node('button',null,'pin-game');button.type='button';
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   for(const [key,value] of Object.entries({viewBox:'0 0 24 24',width:'14',height:'14',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
@@ -43,7 +45,7 @@ function mountRotation(track,cards,direction){
    if(direction==='vertical'){
     const focused=document.activeElement===button;
     if(wasPinned){
-     const firstFree=[...track.children].find(item=>item!==slot&&!state.pins.has(item.dataset.key));
+     const firstFree=[...track.children].find(item=>item!==slot&&!state.pins.has(item.dataset.key)&&(slot.dataset.live==='true'||item.dataset.live!=='true'));
      track.insertBefore(slot,firstFree??null);
     }else track.prepend(slot);
     state.order=[...track.children].map(item=>item.dataset.key);
@@ -61,7 +63,7 @@ function rotate(state,direction){
  const rect=host.getBoundingClientRect();
  if(rect.bottom<=0||rect.top>=window.innerHeight)return;
  const current=[...host.children];
- const fixed=slot=>state.pins.has(slot.dataset.key)||slot.contains(document.activeElement)||slot.matches(':hover');
+ const fixed=slot=>state.pins.has(slot.dataset.key)||(direction==='vertical'&&slot.dataset.live==='true')||slot.contains(document.activeElement)||slot.matches(':hover');
  const movable=current.filter(slot=>!fixed(slot));
  if(movable.length<2)return;
  const before=new Map(current.map(slot=>[slot,slot.getBoundingClientRect()]));
@@ -219,6 +221,9 @@ function renderEventCards(parent,games,season){
  if(season!==observedSeason){seenGames.clear();observedSeason=season}
  const panelNode=panel(parent,'Últimos eventos','eventos');
  const alerts=[],cards=[];
+ const stale=$('feed')?.dataset.stale==='true';
+ const count=stale?0:games.filter(g=>g.status==='live').length;
+ if(count)panelNode.append(node('p',count+(count===1?' jogo ao vivo':' jogos ao vivo'),'live-summary'));
  if(!games.length)panelNode.append(node('p','Nenhum jogo disponível.'));
  for(const g of games){
   const entries=eventKeys(matchEvents(g));
@@ -230,8 +235,11 @@ function renderEventCards(parent,games,season){
   const notice=fresh.length?fresh.map(({event})=>eventName(event)).join(' · '):scoreChanged?'Placar atualizado':'';
   seenGames.set(g.id,{keys,score});
   const a=node('a',null,'event-card');a.href='/?jogo='+g.id;
+  const isLive=g.status==='live'&&!stale;
+  a.dataset.live=String(isLive);
   const scoreText=(score[0]??'–')+' × '+(score[1]??'–');
-  a.append(node('small',g.status==='live'&&$('feed')?.dataset.stale==='true'?'Atualização pendente':g.statusLabel??({finished:'Encerrado',live:'Em jogo',scheduled:'A iniciar'})[g.status]??'Partida'),teamName(g.home),teamName(g.away),node('strong',scoreText));
+  const status=isLive?['Ao vivo',g.statusLabel,g.minute!=null?g.minute+'′':''].filter(Boolean).join(' · '):g.status==='live'&&stale?'Atualização pendente':g.statusLabel??({finished:'Encerrado',scheduled:'A iniciar'})[g.status]??'Partida';
+  a.append(node('small',status,isLive?'live-event-label':undefined),teamName(g.home),teamName(g.away),node('strong',scoreText));
   const recent=entries.slice().sort((x,y)=>(y.event.time?.elapsed??-1)-(x.event.time?.elapsed??-1)||(y.event.time?.extra??0)-(x.event.time?.extra??0))[0]?.event;
   if(recent){const minute=recent.time?.elapsed;const extra=recent.time?.extra; a.append(node('span',[minute!=null?minute+(extra?'+'+extra:'')+'′':'',eventName(recent),recent.player?.name].filter(Boolean).join(' · ')))}
   if(notice){a.classList.add('event-new');a.append(node('small','Novo · '+notice,'event-notice'));alerts.push(g.home.name+' × '+g.away.name+' · '+notice)}

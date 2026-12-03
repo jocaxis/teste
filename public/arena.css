@@ -82,3 +82,10 @@ html[data-theme=light] .standings-shared .form-D{background:#ffe1e5;color:#941b3
  .working-layout .fixture{max-width:40rem}
 }
 
+
+.live-summary,.live-event-label{color:var(--lime);font-weight:750}
+.live-club-dot,.live-event-label::before{display:inline-block;width:.52rem;height:.52rem;min-width:.52rem;border-radius:50%;background:#ec4559;box-shadow:0 0 0 2px color-mix(in srgb,#ec4559 25%,transparent)}
+.live-event-label::before{content:"";margin-right:.32rem;vertical-align:.03em}
+#feed[data-stale=true] ~ * .live-club-dot{display:none}
+.event-card[data-live=true]{border-color:color-mix(in srgb,var(--lime) 55%,var(--line))}
+

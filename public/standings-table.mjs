@@ -87,11 +87,19 @@ export function standingsTable(snapshot,rows,{projection=null}={}){
  const cards=cardStats(snapshot.matches);
  const clubs=matchIndex(projection??snapshot.matches);
  const down=projection?new Set():relegated(snapshot);
+ const live=projection?new Set():new Set(snapshot.matches.filter(m=>m.status==='live').flatMap(m=>[m.home.id,m.away.id]));
  for(const row of [...rows].sort((a,b)=>a.rank-b.rank)){
   const tr=body.insertRow();
   if(row.rank>=17)tr.classList.add('drop');
   const pos=projection&&row.lastRank!==row.rank?row.rank+'–'+row.lastRank:row.rank;
-  const club=item('th');club.scope='row';club.append(clubLabel(row.team));
+  const club=item('th');club.scope='row';
+  const label=clubLabel(row.team);
+  if(live.has(row.team.id)){
+   const dot=item('span',null,'live-club-dot');
+   dot.title='Ao vivo';dot.setAttribute('role','img');dot.setAttribute('aria-label','Clube em partida ao vivo');
+   label.append(dot);
+  }
+  club.append(label);
   if(down.has(row.team.id))club.append(item('small','Matematicamente rebaixado','relegated'));
   const cells=[...stats(row,clubs.get(row.team.id),!!projection),...(cards.get(row.team.id)??[])];
   while(cells.length<7)cells.push(null);
