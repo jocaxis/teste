@@ -16,9 +16,13 @@ const left=byId('rail-left'),right=byId('rail-right');
 function arrange(){
  const podium=byId('palpites'), events=byId('eventos');
  if(!podium||!events||!left||!right)return;
- const oldAd=[...left.querySelectorAll('a'),...right.querySelectorAll('a')].find(a=>a.href.startsWith('mailto:'));
+ const oldAd=left.querySelector('[data-partnership-link]')??right.querySelector('[data-partnership-link]');
  const ad=make('a',null,'arena-panel advertising-slot');
- ad.href=oldAd?.getAttribute('href')??'mailto:?subject=Parceria%20%7C%20Arquibancada%20Digital';
+ if(!oldAd)return;
+ ad.href=oldAd.href;
+ ad.dataset.partnershipLink='';
+ ad.target='_blank';
+ ad.rel='noopener noreferrer';
  ad.append(make('span','Publicidade'),make('small','Anuncie aqui'));
  left.replaceChildren(events);
  right.replaceChildren(podium,ad);
@@ -39,11 +43,6 @@ if(left&&right){
 
 export function competitionStatus(snapshot,row){
  const rank=row.rank;
- if(snapshot.season===2024&&snapshot.matches.length===380&&snapshot.matches.every(g=>g.status==='finished')){
-  if(rank<=6)return {type:'libertadores',label:'Libertadores 2025 · fase de grupos'};
-  if(rank<=8)return {type:'libertadores',label:'Libertadores 2025 · fase preliminar'};
-  if(rank<=14)return {type:'sulamericana',label:'Sul-Americana 2025'};
- }
  if(snapshot.season===2026){
   if(rank<=5)return {type:'libertadores',label:(rank<=4?'Libertadores · fase de grupos':'Libertadores · fase preliminar')+' (faixa-base)'};
   if(rank<=11)return {type:'sulamericana',label:'Sul-Americana (faixa-base)'};
@@ -69,8 +68,8 @@ if(standings){
  legend.hidden=true;
  function enhance(){
   const teams=new Map((snapshot?.standings??[]).map(r=>[normalize(r.team.name),r]));
-  legend.hidden=!(snapshot?.season===2026 || snapshot?.season===2024&&snapshot.matches.length===380&&snapshot.matches.every(g=>g.status==='finished'));
-  note.textContent=snapshot?.season===2026?'Faixas-base. Títulos em outras competições podem ampliar as vagas.':'Vagas da temporada 2024 para as copas de 2025.';
+  legend.hidden=snapshot?.season!==2026;
+  note.textContent='Faixas-base. Títulos em outras competições podem ampliar as vagas.';
   for(const cell of standings.querySelectorAll('tbody tr > :nth-child(2)')){
    const previous=cell.querySelector('.relegated');
    const target=cell.querySelector('.club-cell')??cell;

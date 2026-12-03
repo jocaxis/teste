@@ -176,7 +176,7 @@ export function overview(data){
  const down=relegated(data);
  for(const r of rows.filter(r=>r.rank>=17)){const line=node('p',null,'metric');line.append(node('span',r.team.name),node('b',down.has(r.team.id)?'Confirmado':r.points+' pts'));risk.append(line)}
  if(!ended)risk.append(node('small','Z4 atual · Confirmado quando a queda é matemática.'));
- const mail=document.querySelector('meta[name="partnership-email"]')?.content?.trim()??'';
+ const mail=document.querySelector('meta[name="partnership-email"]')?.content?.trim()||'arquibandigital@gmail.com';
  const ad=node('a','Anuncie aqui','outline-link');
  const subject='Proposta de parceria | Arquibancada Digital';
  const body=[
@@ -193,7 +193,12 @@ export function overview(data){
   '',
   'Obrigado!',
  ].join('\r\n');
- ad.href='mailto:'+mail+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+ const gmail=new URL('https://mail.google.com/mail/');
+ gmail.search=new URLSearchParams({view:'cm',fs:'1',to:mail,su:subject,body});
+ ad.href=gmail.href;
+ ad.dataset.partnershipLink='';
+ ad.target='_blank';
+ ad.rel='noopener noreferrer';
  risk.append(ad);
  const podium=panel(left,'Pódio dos palpites','palpites');
  const rank=node('ol',null,'mini-podium');podium.append(rank);

@@ -71,10 +71,10 @@ export async function publishLive(env,now){
 export async function serveLive(request,env,ctx){
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
  const loc=new URL(request.url);
- const historic=loc.pathname==='/snapshot.json'&&loc.searchParams.get('season')==='2024';
- loc.pathname=historic?'/snapshot.json':'/snapshot-2026.json';
+ const season=loc.searchParams.get('season');
+ if(season!==null&&season!=='2026')return new Response(null,{status:404});
+ loc.pathname='/snapshot-2026.json';
  loc.search='';
- if(historic)return env.ASSETS.fetch(new Request(loc,request));
  const cacheKey=new Request(new URL('/.live-snapshot-2026',loc));
  const cache=globalThis.caches?.default;
  const stored=await cache?.match(cacheKey).catch(()=>null);

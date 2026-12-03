@@ -5,12 +5,11 @@ import {strip,positions,slide} from './arena.mjs';
 import { classify } from './ranking.mjs';
 const el=id=>document.getElementById(id);
 try {
-  const historic=new URLSearchParams(location.search).get('season')==='2024';
-  const response=await fetch(historic?'/snapshot.json?season=2024':'/snapshot-2026.json');
+  const response=await fetch('/snapshot-2026.json');
   if(!response.ok) throw Error();
   const s=normalizeClubNames(await response.json());
   const games=s.matches.filter(m=>m.round==='38');
-  if(s.season!==(historic?2024:2026) || games.length!==10 || s.matches.length!==380 || s.standings.length!==20) throw Error();
+  if(s.season!==2026 || games.length!==10 || s.matches.length!==380 || s.standings.length!==20) throw Error();
   if(s.matches.some(m=>m.round!=='38'&&(m.status!=='finished'||!Number.isInteger(m.homeGoals)||!Number.isInteger(m.awayGoals))))throw Error();
   el('sim-season').textContent='Brasileirão '+s.season+' · Rodada 38';
   const canReplay=games.every(g=>g.status==='finished');
@@ -145,4 +144,4 @@ try {
   function manual(real){stop();el('coverage').textContent='';el('report').textContent='';reset(real);}
   el('restore').onclick=()=>manual(true);el('clear').onclick=()=>manual(false);
   el('sim').hidden=false;update();
-} catch {el('status').textContent='Ainda não há uma temporada pronta para a simulação da rodada 38. Confira o arquivo snapshot.json do portal.';}
+} catch {el('status').textContent='Ainda não há uma temporada pronta para a simulação da rodada 38. Confira o arquivo snapshot-2026.json do portal.';}
