@@ -69,17 +69,26 @@ export async function collectLive(base,key,now,fetcher=fetch,force=false){
  return {...base,matches,standings,standingsUpdatedAt,generatedAt:new Date(now).toISOString()};
 }
 
-const prepared=new WeakSet();
-async function claimRefresh(db,now){
- if(!prepared.has(db)){
-  await db.prepare('CREATE TABLE IF NOT EXISTS live_refresh_lease (season INTEGER PRIMARY KEY, claimed_at INTEGER NOT NULL)').run();
-  prepared.add(db);
+const initialization=new WeakMap();
+function ensureStorage(db){
+ let pending=initialization.get(db);
+ if(!pending){
+  pending=db.batch([
+   db.prepare('CREATE TABLE IF NOT EXISTS live_snapshots (season INTEGER PRIMARY KEY, updated_at INTEGER NOT NULL, payload TEXT NOT NULL)'),
+   db.prepare('CREATE TABLE IF NOT EXISTS live_refresh_lease (season INTEGER PRIMARY KEY, claimed_at INTEGER NOT NULL)'),
+  ]).catch(error=>{initialization.delete(db);throw error});
+  initialization.set(db,pending);
  }
+ return pending;
+}
+async function claimRefresh(db,now){
  const claim=await db.prepare('INSERT INTO live_refresh_lease (season, claimed_at) VALUES (2026, ?) ON CONFLICT(season) DO UPDATE SET claimed_at=excluded.claimed_at WHERE live_refresh_lease.claimed_at <= excluded.claimed_at - 60000 RETURNING season').bind(now).first();
  return Boolean(claim);
 }
 export async function publishLive(env,now,base,fetcher=fetch,force=false){
- if(!env.API_FOOTBALL_KEY)return;
+ if(!env.API_FOOTBALL_KEY)throw Error('Segredo API_FOOTBALL_KEY ausente no Worker.');
+ if(!env.DB)throw Error('Binding D1 DB ausente no Worker.');
+ await ensureStorage(env.DB);
  if(!base){
   const row=await env.DB.prepare('SELECT payload FROM live_snapshots WHERE season=2026').first();
   if(row)base=JSON.parse(row.payload);
