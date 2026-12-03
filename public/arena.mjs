@@ -37,7 +37,20 @@ function mountRotation(track,cards,direction){
    const action=pinned?'Desafixar':'Fixar';
    button.setAttribute('aria-label',action+' '+teams);button.title=action;
   }
-  button.onclick=()=>{if(state.pins.has(card.href))state.pins.delete(card.href);else state.pins.add(card.href);showPin()};
+  button.onclick=()=>{
+   const wasPinned=state.pins.has(card.href);
+   if(wasPinned)state.pins.delete(card.href);else state.pins.add(card.href);
+   if(direction==='vertical'){
+    const focused=document.activeElement===button;
+    if(wasPinned){
+     const firstFree=[...track.children].find(item=>item!==slot&&!state.pins.has(item.dataset.key));
+     track.insertBefore(slot,firstFree??null);
+    }else track.prepend(slot);
+    state.order=[...track.children].map(item=>item.dataset.key);
+    if(focused)button.focus({preventScroll:true});
+   }
+   showPin();
+  };
   showPin();slot.append(card,button);return slot;
  });
  track.replaceChildren(...slots);
@@ -165,7 +178,22 @@ export function overview(data){
  if(!ended)risk.append(node('small','Z4 atual · Confirmado quando a queda é matemática.'));
  const mail=document.querySelector('meta[name="partnership-email"]')?.content?.trim()??'';
  const ad=node('a','Anuncie aqui','outline-link');
- ad.href='mailto:'+mail+'?subject='+encodeURIComponent('Parceria | Arquibancada Digital');
+ const subject='Proposta de parceria | Arquibancada Digital';
+ const body=[
+  'Olá, equipe da Arquibancada Digital!',
+  '',
+  'Tenho interesse em anunciar no site e gostaria de conversar sobre uma parceria.',
+  '',
+  'Nome:',
+  'Marca ou empresa:',
+  'Objetivo da campanha:',
+  'Período desejado:',
+  '',
+  'Podem me enviar as opções de anúncio, os formatos e os valores?',
+  '',
+  'Obrigado!',
+ ].join('\r\n');
+ ad.href='mailto:'+mail+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
  risk.append(ad);
  const podium=panel(left,'Pódio dos palpites','palpites');
  const rank=node('ol',null,'mini-podium');podium.append(rank);
@@ -225,7 +253,7 @@ let rankingUntil=0;
 function podiumRequest(){
  if(!rankingRequest||Date.now()>=rankingUntil){
   rankingUntil=Date.now()+60_000;
-  rankingRequest=fetch('/api/palpites');
+  rankingRequest=fetch('/api/palpites?season=2026');
  }
  return rankingRequest.then(response=>response.clone());
 }
