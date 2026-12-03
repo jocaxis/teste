@@ -83,7 +83,8 @@ function liveStandings(data){
 
 function renderStandings(data) {
   const container=get('standings');
-  const projected=liveStandings(data);
+  let projected=null;
+  try{projected=liveStandings(data)}catch(error){console.warn('Não foi possível projetar a classificação.',error);}
   const rows=projected?.rows??data.standings;
   if(!rows.length){
     container.replaceChildren(element('p','Classificação indisponível.','empty'));
@@ -94,8 +95,10 @@ function renderStandings(data) {
   const heading=get('standings-title');
   if(heading)heading.textContent=projected?'Classificação ao vivo':'Classificação';
   if(projected){
+    const qualifier=element('p','Tabela provisória calculada com os placares da rodada 38. Empates que dependem de critérios não disponíveis aparecem como intervalos.');
+    container.replaceChildren(table,note,qualifier);
     const active=new Set(data.matches.filter(match=>match.status==='live').flatMap(match=>[match.home.id,match.away.id]));
-    for(const [index,row] of table.tBodies[0].rows.entries()){
+    for(const [index,row] of Array.from(table.tBodies[0].rows).entries()){
       if(!active.has(rows[index].team.id))continue;
       const dot=element('span',undefined,'live-club-dot');
       dot.title='Ao vivo';
@@ -103,8 +106,6 @@ function renderStandings(data) {
       dot.setAttribute('aria-label','Clube em partida ao vivo');
       row.querySelector('.club-cell')?.append(dot);
     }
-    const qualifier=element('p','Tabela provisória calculada com os placares da rodada 38. Empates que dependem de critérios não disponíveis aparecem como intervalos.');
-    container.replaceChildren(table,note,qualifier);
   }else container.replaceChildren(table,note);
   return view;
 }
